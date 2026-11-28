@@ -62,6 +62,34 @@ const getNextSlotLabel = (index = 0) => {
   return `${slot.label} (Slot ${safeIdx + 1}/4)`;
 };
 
+// Assign the nearest future daily slot, skipping slots already reserved by queued Shorts.
+const getNextAvailableSchedule = (reservedTimestamps = [], fromDate = new Date()) => {
+  const reserved = new Set(
+    reservedTimestamps.map((value) => new Date(value).getTime()).filter(Number.isFinite)
+  );
+  const nowMs = fromDate.getTime();
+
+  for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
+    const day = new Date(fromDate);
+    day.setDate(day.getDate() + dayOffset);
+    for (let slotIndex = 0; slotIndex < DAILY_AUTO_SLOTS.length; slotIndex++) {
+      const slot = DAILY_AUTO_SLOTS[slotIndex];
+      const candidate = new Date(day);
+      candidate.setHours(slot.hour, slot.minute, 0, 0);
+      const timestamp = candidate.getTime();
+      if (timestamp <= nowMs || reserved.has(timestamp)) continue;
+      const dateLabel = candidate.toLocaleDateString(undefined, {
+        day: '2-digit', month: 'short', year: 'numeric'
+      });
+      return {
+        scheduledAt: candidate.toISOString(),
+        slotLabel: `${slot.label} • ${dateLabel} (Slot ${slotIndex + 1}/4)`
+      };
+    }
+  }
+  throw new Error('Could not find an available upload slot in the next 365 days.');
+};
+
 const SHORTSPILOT_400_URLS = Array.from({ length: 400 }, (_, idx) => {
   const num = idx + 1;
   if (num <= 100) {
@@ -1824,6 +1852,32 @@ const MobileBottomNavBar = React.memo(({ activeTab, onSelectTab, onTriggerUpload
   </nav>
 ));
 
+function PrivacyPolicyPage() {
+  const updated = 'November 28, 2026';
+  return (
+    <main className="min-h-screen bg-[#05030a] text-slate-100 px-5 py-12">
+      <article className="mx-auto max-w-3xl rounded-3xl border border-slate-800 bg-[#100b1e] p-6 sm:p-10 space-y-6">
+        <a href="/" className="text-sm text-cyan-300 hover:underline">← Back to ShortsPilot</a>
+        <header className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-300">ShortsPilot</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold">Privacy Policy</h1>
+          <p className="text-sm text-slate-400">Last updated: {updated}</p>
+        </header>
+        <p className="leading-7 text-slate-300">This Privacy Policy explains how ShortsPilot handles information when you use our website and services. By using ShortsPilot, you acknowledge the practices described below.</p>
+        <section className="space-y-2"><h2 className="text-xl font-bold">1. Information we handle</h2><p className="leading-7 text-slate-300">Depending on the features you use, ShortsPilot may handle your name, email address, account identifiers, preferences, video details, upload and scheduling settings, and information you choose to provide to support. If you connect Google or YouTube, the service may receive account and channel information and authorization tokens permitted by the Google permissions you approve.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">2. How we use information</h2><p className="leading-7 text-slate-300">We use information to provide and operate ShortsPilot, connect your account to Google and YouTube, prepare and schedule content at your request, maintain your settings, troubleshoot issues, protect the service, and respond to support requests.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">3. Google and YouTube services</h2><p className="leading-7 text-slate-300">When you connect Google or YouTube, their services process information under their own terms and privacy policies. ShortsPilot only uses the access you authorize to provide the features you request. You can revoke ShortsPilot's Google account access from your Google Account security settings.</p><p className="text-sm text-slate-400">Google Privacy Policy: https://policies.google.com/privacy</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">4. Storage and security</h2><p className="leading-7 text-slate-300">Some settings and session information may be stored in your browser. Service data may also be processed or stored by infrastructure providers used to operate ShortsPilot, including Firebase. We use reasonable safeguards, but no online service or storage method can be guaranteed to be completely secure.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">5. Sharing</h2><p className="leading-7 text-slate-300">We do not sell your personal information. Information may be processed by service providers that help operate the website, or disclosed when required by law or reasonably necessary to protect the service, its users, or their rights.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">6. Retention and deletion</h2><p className="leading-7 text-slate-300">We retain information for as long as needed to provide the service, meet legitimate operational needs, and comply with applicable requirements. You can disconnect Google access through your Google Account settings. To request deletion of information associated with your ShortsPilot account, contact our support team.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">7. Children's privacy</h2><p className="leading-7 text-slate-300">ShortsPilot is not intended for children under 13, and we do not knowingly collect personal information from children under 13.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">8. Changes to this policy</h2><p className="leading-7 text-slate-300">We may update this policy from time to time. The revised version will be posted on this page with an updated date.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">9. Contact</h2><p className="leading-7 text-slate-300">For privacy questions or deletion requests, contact: <a className="text-cyan-300 underline" href="mailto:omvidhate30@gmail.com">omvidhate30@gmail.com</a>.</p></section>
+      </article>
+    </main>
+  );
+}
+
 export default function App() {
   const [googleUser, setGoogleUser] = useState(() => {
     try {
@@ -1906,7 +1960,6 @@ export default function App() {
           maintenanceMode: Boolean(saved.maintenanceMode),
           announcementBanner: saved.announcementBanner || '',
           blockedEmails: Array.isArray(saved.blockedEmails) ? saved.blockedEmails : [],
-          coupons: Array.isArray(saved.coupons) ? saved.coupons : [],
           adsEnabled: saved.adsEnabled !== false,
           adBadgeText: saved.adBadgeText || 'SPONSORED AD',
           adTitleText:
@@ -1936,7 +1989,6 @@ export default function App() {
       maintenanceMode: false,
       announcementBanner: '',
       blockedEmails: [],
-      coupons: [],
       adsEnabled: true,
       adBadgeText: 'SPONSORED AD',
       adTitleText:
@@ -2017,7 +2069,6 @@ export default function App() {
   const [proActionStatus, setProActionStatus] = useState('');
   const [isSavingAdminConfig, setIsSavingAdminConfig] = useState(false);
   const [blockedEmailInput, setBlockedEmailInput] = useState('');
-  const [couponDraft, setCouponDraft] = useState({ code: '', discountType: 'percent', discountValue: '', expiresAt: '', maxUses: '', plan: 'all', firstTimeOnly: false });
   const [liveDbUrl, setLiveDbUrl] = useState(
     () => localStorage.getItem('sp_firebase_url') || DEFAULT_FIREBASE_URL
   );
@@ -2393,26 +2444,24 @@ export default function App() {
     if (manualPostMode || !isGoogleConnected || globalConfig?.globalEmergencyStop || globalConfig?.autoScheduleEnabled === false || globalConfig?.ytAutoUploadActive === false) return;
 
     const tickSlots = async () => {
-      const now = new Date();
-      const hh = now.getHours();
-      const mm = now.getMinutes();
-      const matchedSlot = DAILY_AUTO_SLOTS.find((s) => s.hour === hh && s.minute === mm);
-      if (!matchedSlot) return;
+      const nowMs = Date.now();
+      const dueClip = videoQueue
+        .filter((clip) => {
+          if (clip.youtubeVideoId || !(clip.blob instanceof Blob) || clip.blob.size === 0) return false;
+          if (!clip.scheduledAt || new Date(clip.scheduledAt).getTime() > nowMs) return false;
+          if (String(clip.status || '').toLowerCase().includes('uploading')) return false;
+          return localStorage.getItem(`sp_auto_clip_run_${clip.id}`) !== 'done';
+        })
+        .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0];
 
-      const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}-${matchedSlot.hour}:${matchedSlot.minute}`;
-      const lastRunKey = localStorage.getItem('sp_last_auto_slot_run') || '';
-      if (lastRunKey === dayKey) return;
-
-      const pendingClip = videoQueue.find(
-        (c) => !c.youtubeVideoId && c.blob instanceof Blob && c.blob.size > 0
-      );
-      if (!pendingClip) return;
-
-      localStorage.setItem('sp_last_auto_slot_run', dayKey);
-      await handleRetryYouTubeUpload(pendingClip);
+      if (!dueClip) return;
+      // Mark before starting the network request so overlapping timer ticks cannot upload twice.
+      localStorage.setItem(`sp_auto_clip_run_${dueClip.id}`, 'done');
+      await handleRetryYouTubeUpload(dueClip);
     };
 
-    const timer = setInterval(tickSlots, 60000);
+    tickSlots();
+    const timer = setInterval(tickSlots, 15000);
     return () => clearInterval(timer);
   }, [
     manualPostMode,
@@ -2691,11 +2740,20 @@ export default function App() {
       return;
     }
     setLoginError('');
-    setAutoPublishStatus('Generating Thumbnail, Description & Auto-Posting Short...');
+    setAutoPublishStatus('Preparing Shorts and assigning the next available upload times...');
+
+    const reservedScheduleTimes = videoQueue
+      .filter((clip) => !clip.youtubeVideoId && clip.scheduledAt)
+      .map((clip) => clip.scheduledAt);
+    const batchSchedules = files.map(() => {
+      const nextSchedule = getNextAvailableSchedule(reservedScheduleTimes);
+      reservedScheduleTimes.push(nextSchedule.scheduledAt);
+      return nextSchedule;
+    });
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const slotLabel = getNextSlotLabel(videoQueue.length + i);
+      const { slotLabel, scheduledAt } = batchSchedules[i];
       const detectedTopic = detectTopicFromFile(file.name);
       const meta = await readVideoMetadata(file);
       let shortBlob;
@@ -2735,27 +2793,9 @@ export default function App() {
 
       let clipStatus = manualPostMode
         ? `Manual (SHORT) • ${slotLabel}`
-        : `Queued (SHORT) • ${slotLabel}`;
+        : `Scheduled (SHORT) • ${slotLabel}`;
       let youtubeVideoId = '';
       let uploadError = '';
-
-      if (!manualPostMode && !globalConfig?.globalEmergencyStop && globalConfig?.ytAutoUploadActive !== false) {
-        const ytRes = await uploadClipToYouTube({
-          ...aiMeta,
-          mediaFormat: 'short',
-          blob: shortBlob,
-          thumbnailBlob: thumb.blob
-        });
-
-        if (ytRes.uploaded && ytRes.videoId) {
-          youtubeVideoId = ytRes.videoId;
-          clipStatus = `Uploaded SHORT (${youtubeVideoId}) • ${slotLabel} ✅`;
-        } else {
-          uploadError = ytRes.error || 'Token missing';
-          clipStatus = `Not Uploaded (${slotLabel}): ${uploadError}`;
-          setLoginError(`YouTube upload failed: ${uploadError}`);
-        }
-      }
 
       const readyClip = {
         id: `${Date.now()}-${Math.random()}`,
@@ -2771,6 +2811,7 @@ export default function App() {
         thumbnailDataUrl: thumb.dataUrl,
         thumbnailBlob: thumb.blob,
         slotLabel,
+        scheduledAt: manualPostMode ? null : scheduledAt,
         youtubeVideoId,
         uploadError,
         status: clipStatus,
@@ -3028,6 +3069,11 @@ const loggedTxn = {
   const currentYearlyPrice = globalConfig.yearlyPrice || '3999';
   const currentWatermark = FIXED_BRAND_WATERMARK;
   const safeAdUrl = sanitizeMediaUrl(globalConfig.adClickUrl) || 'https://www.shortspilot.in';
+
+  // Serve the public privacy page without mounting the app dashboard UI.
+  if (window.location.pathname.replace(/\/+$/, '') === '/privacy') {
+    return <PrivacyPolicyPage />;
+  }
 
   if (!isAdminOpen && (globalConfig?.maintenanceMode || isCurrentUserBlocked)) {
     return (
@@ -4730,10 +4776,10 @@ const loggedTxn = {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
                   {[
                     ['Overview', 'overview'], ['Users', 'users'], ['Plans & Pricing', 'plans'],
-                    ['Payments', 'payments'], ['Coupons', 'coupons'], ['Automation', 'automation'], ['Integrations', 'integrations'], ['Security', 'security'], ['Logs & Backup', 'logs'], ['Settings', 'settings']
+                    ['Payments', 'payments'], ['Automation', 'automation'], ['Integrations', 'integrations'], ['Security', 'security'], ['Logs & Backup', 'logs']
                   ].map(([label, key]) => (
                     <button key={key} type="button" onClick={() => setAdminActiveSection(key)}
                       className={`px-2 py-2.5 rounded-xl border font-bold transition-all ${adminActiveSection === key ? 'bg-purple-600/35 border-purple-400 text-white' : 'bg-[#100b1e] border-slate-800 text-slate-400 hover:text-white'}`}>
@@ -4832,35 +4878,6 @@ const loggedTxn = {
                   </div>
                 )}
 
-                {adminActiveSection === 'coupons' && (
-                  <div className="p-4 rounded-2xl bg-[#120d24] border border-fuchsia-500/30 space-y-4">
-                    <div>
-                      <div className="font-bold text-fuchsia-300">Coupon Code Manager</div>
-                      <p className="text-[10px] text-slate-400 mt-1">Create your own coupons here. No sample coupon codes have been added.</p>
-                    </div>
-                    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2">
-                      <input value={couponDraft.code} onChange={(e) => setCouponDraft(v => ({ ...v, code: e.target.value.toUpperCase().replace(/\s/g, '') }))} placeholder="Coupon code" className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
-                      <select value={couponDraft.discountType} onChange={(e) => setCouponDraft(v => ({ ...v, discountType: e.target.value }))} className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white"><option value="percent">Percentage discount (%)</option><option value="fixed">Fixed discount (₹)</option></select>
-                      <input type="number" min="1" value={couponDraft.discountValue} onChange={(e) => setCouponDraft(v => ({ ...v, discountValue: e.target.value }))} placeholder="Discount value" className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
-                      <input type="date" value={couponDraft.expiresAt} onChange={(e) => setCouponDraft(v => ({ ...v, expiresAt: e.target.value }))} className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
-                      <input type="number" min="1" value={couponDraft.maxUses} onChange={(e) => setCouponDraft(v => ({ ...v, maxUses: e.target.value }))} placeholder="Usage limit (blank = unlimited)" className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
-                      <select value={couponDraft.plan} onChange={(e) => setCouponDraft(v => ({ ...v, plan: e.target.value }))} className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white"><option value="all">All plans</option><option value="monthly">Monthly plan</option><option value="yearly">Yearly plan</option></select>
-                    </div>
-                    <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" checked={couponDraft.firstTimeOnly} onChange={(e) => setCouponDraft(v => ({ ...v, firstTimeOnly: e.target.checked }))} /> First purchase only</label>
-                    <button type="button" onClick={() => { const code = couponDraft.code.trim(); const value = Number(couponDraft.discountValue); if (!code || !Number.isFinite(value) || value <= 0 || (couponDraft.discountType === 'percent' && value > 100)) { window.alert('Enter a coupon code and a valid discount value. Percentage must be 1–100.'); return; } if ((globalConfig.coupons || []).some(c => c.code === code)) { window.alert('This coupon code already exists.'); return; } setGlobalConfig(prev => ({ ...prev, coupons: [...(prev.coupons || []), { id: `coupon_${Date.now()}`, code, discountType: couponDraft.discountType, discountValue: value, expiresAt: couponDraft.expiresAt || null, maxUses: couponDraft.maxUses ? Number(couponDraft.maxUses) : null, plan: couponDraft.plan, firstTimeOnly: couponDraft.firstTimeOnly, enabled: true, usedCount: 0, createdAt: Date.now() }] })); setCouponDraft({ code: '', discountType: 'percent', discountValue: '', expiresAt: '', maxUses: '', plan: 'all', firstTimeOnly: false }); }} className="px-4 py-2.5 rounded-xl bg-fuchsia-600 text-white font-extrabold">Create Coupon</button>
-                    <div className="space-y-2">
-                      <div className="font-bold text-white">Your coupons ({(globalConfig.coupons || []).length})</div>
-                      {(globalConfig.coupons || []).length === 0 ? <p className="text-slate-500 text-[11px] p-3 rounded-xl border border-dashed border-slate-700">No coupons created yet.</p> : (globalConfig.coupons || []).map(coupon => (
-                        <div key={coupon.id || coupon.code} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#080611] border border-slate-800">
-                          <div><b className="text-white">{coupon.code}</b><div className="text-[10px] text-slate-400">{coupon.discountType === 'percent' ? `${coupon.discountValue}% off` : `₹${coupon.discountValue} off`} • {coupon.plan || 'all plans'} • {coupon.usedCount || 0}{coupon.maxUses ? `/${coupon.maxUses}` : ''} uses{coupon.expiresAt ? ` • Expires ${coupon.expiresAt}` : ''}</div></div>
-                          <div className="flex items-center gap-2"><button type="button" onClick={() => setGlobalConfig(prev => ({ ...prev, coupons: (prev.coupons || []).map(c => c.id === coupon.id ? { ...c, enabled: !c.enabled } : c) }))} className={`px-3 py-1.5 rounded-lg font-bold ${coupon.enabled ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-200'}`}>{coupon.enabled ? 'Active' : 'Disabled'}</button><button type="button" onClick={() => { if (window.confirm(`Delete coupon ${coupon.code}?`)) setGlobalConfig(prev => ({ ...prev, coupons: (prev.coupons || []).filter(c => c.id !== coupon.id) })); }} className="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-bold">Delete</button></div>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-[10px] text-amber-300">Remember to use “Save All Full Control Settings” in Settings to persist coupon configuration to Firebase. Coupon redemption and payment-side validation must also be implemented server-side before coupons can safely discount real orders.</p>
-                  </div>
-                )}
-
                 {adminActiveSection === 'payments' && (
                   <div className="p-4 rounded-2xl bg-[#120d24] border border-amber-400/30 space-y-2">
                     <div className="font-bold text-amber-300">Payments & Revenue Records</div>
@@ -4918,8 +4935,6 @@ const loggedTxn = {
                   </div>
                 )}
 
-                {adminActiveSection === 'settings' && (
-                <div className="space-y-4">
                 <div className="p-3.5 rounded-2xl bg-[#120d24] border border-purple-500/30 space-y-2.5">
                   <div className="font-bold text-purple-300">Engine &amp; Access Controls</div>
                   <div className="flex items-center justify-between gap-2">
@@ -5287,8 +5302,6 @@ const loggedTxn = {
                     </div>
                   ))}
                 </div>
-                </div>
-                )}
               </div>
             )}
           </div>
