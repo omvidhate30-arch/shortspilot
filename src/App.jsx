@@ -2036,6 +2036,8 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('home');
   const [tier, setTier] = useState('free');
+  const [isProExpiredModalOpen, setIsProExpiredModalOpen] = useState(false);
+  const [proExpiryAt, setProExpiryAt] = useState(null);
   const [videoQueue, setVideoQueue] = useState([]);
 
   const [clipSplitCount, setClipSplitCount] = useState(3);
@@ -2717,12 +2719,29 @@ export default function App() {
         const planData = await response.json();
         if (cancelled) return;
         const localRecord = readLocalRegistry()[email] || {};
-        const effectivePlan = planData?.tier || localRecord?.tier || 'free';
-        setTier(String(effectivePlan).toLowerCase() === 'pro' ? 'pro' : 'free');
+        const planRecord = planData && typeof planData === 'object' ? planData : localRecord;
+        const effectivePlan = planRecord?.tier || localRecord?.tier || 'free';
+        const expiryValue = planRecord?.expiresAt || planRecord?.subscriptionExpiresAt || planRecord?.expiryAt || localRecord?.expiresAt || null;
+        const expiryMs = expiryValue ? (typeof expiryValue === 'number' ? expiryValue : new Date(expiryValue).getTime()) : null;
+        const isExpired = String(effectivePlan).toLowerCase() === 'pro' && Number.isFinite(expiryMs) && expiryMs <= Date.now();
+        setProExpiryAt(Number.isFinite(expiryMs) ? expiryMs : null);
+        if (isExpired) {
+          setTier('free');
+          const dismissedKey = `sp_pro_expired_dismissed_${email}_${expiryMs}`;
+          if (localStorage.getItem(dismissedKey) !== '1') setIsProExpiredModalOpen(true);
+        } else {
+          setTier(String(effectivePlan).toLowerCase() === 'pro' ? 'pro' : 'free');
+          setIsProExpiredModalOpen(false);
+        }
       } catch {
         if (!cancelled) {
           const localRecord = readLocalRegistry()[email] || {};
-          setTier(String(localRecord.tier || 'free').toLowerCase() === 'pro' ? 'pro' : 'free');
+          const expiryValue = localRecord?.expiresAt || localRecord?.subscriptionExpiresAt || localRecord?.expiryAt || null;
+          const expiryMs = expiryValue ? (typeof expiryValue === 'number' ? expiryValue : new Date(expiryValue).getTime()) : null;
+          const isExpired = String(localRecord.tier || 'free').toLowerCase() === 'pro' && Number.isFinite(expiryMs) && expiryMs <= Date.now();
+          setProExpiryAt(Number.isFinite(expiryMs) ? expiryMs : null);
+          setTier(isExpired ? 'free' : (String(localRecord.tier || 'free').toLowerCase() === 'pro' ? 'pro' : 'free'));
+          if (isExpired) setIsProExpiredModalOpen(true);
         }
       }
     };
@@ -3208,23 +3227,6 @@ const loggedTxn = {
                 </div>
               </div>
 
-              <section className="p-4 lg:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-[#111b2c] to-purple-950/80 border border-emerald-400/40 shadow-lg space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/30 flex items-center justify-center"><Gift className="w-5 h-5 text-emerald-300" /></div>
-                    <div><h2 className="text-sm lg:text-base font-extrabold text-white">Refer &amp; Earn</h2><p className="text-[11px] text-slate-300">Invite friends to ShortsPilot</p></div>
-                  </div>
-                  <button type="button" onClick={() => setActiveTab('referrals')} className="text-xs font-extrabold text-emerald-300 hover:underline">View rewards →</button>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹99 plan</div><b className="text-emerald-300 text-sm">You get 7 days free</b></div>
-                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹1,499 plan</div><b className="text-emerald-300 text-sm">You get 2 months free</b></div>
-                </div>
-                <button type="button" onClick={handleCopyReferralLink} className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] text-xs font-black flex items-center justify-center gap-2 hover:brightness-110 transition">
-                  <Copy className="w-4 h-4" /> {referralCopied ? 'Referral link copied!' : 'Copy My Referral Link'}
-                </button>
-                <p className="text-[10px] text-slate-400">Your referral code: <b className="text-emerald-200">{referralCode}</b></p>
-              </section>
 
               {globalConfig?.adsEnabled && (
                 <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#1d1236] via-[#131a2e] to-[#241129] border border-amber-400/45 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-lg">
@@ -4158,6 +4160,22 @@ const loggedTxn = {
         isLoggingIn={isLoggingIn}
         blockedOptionName={blockedOptionName}
       />
+
+      {isProExpiredModalOpen && isGoogleConnected && !isOwnerAdmin && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-labelledby="pro-expired-title" className="w-full max-w-md rounded-3xl bg-[#0b0818] border border-rose-400/45 p-6 space-y-4 shadow-2xl shadow-rose-950/40">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center"><Crown className="w-7 h-7 text-rose-300" /></div>
+            <div className="text-center space-y-2">
+              <h2 id="pro-expired-title" className="text-xl font-black text-white">Your PRO access has ended!</h2>
+              <p className="text-sm leading-6 text-slate-300">Your referral reward period is over. Continue using ShortsPilot.AI by choosing a plan or inviting more friends.</p>
+            </div>
+            {proExpiryAt && <p className="text-center text-[11px] text-slate-500">Access ended: {new Date(proExpiryAt).toLocaleString()}</p>}
+            <button type="button" onClick={() => { setIsProExpiredModalOpen(false); setIsPricingOpen(true); }} className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-[#1b1200] font-black text-sm flex items-center justify-center gap-2"><Crown className="w-4 h-4" /> Purchase Plan</button>
+            <button type="button" onClick={() => { setIsProExpiredModalOpen(false); setIsReferralModalOpen(true); }} className="w-full py-3 rounded-xl border border-emerald-400/40 bg-emerald-500/10 text-emerald-200 font-bold text-sm flex items-center justify-center gap-2"><Gift className="w-4 h-4" /> Refer More Friends</button>
+            <button type="button" onClick={() => { const email = String(googleUser?.email || '').trim().toLowerCase(); const dismissedKey = `sp_pro_expired_dismissed_${email}_${proExpiryAt || 'expired'}`; localStorage.setItem(dismissedKey, '1'); setIsProExpiredModalOpen(false); }} className="w-full py-1 text-xs text-slate-500 hover:text-slate-300">Close</button>
+          </div>
+        </div>
+      )}
 
       {isReferralModalOpen && isGoogleConnected && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm" onClick={() => setIsReferralModalOpen(false)}>
