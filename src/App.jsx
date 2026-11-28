@@ -287,7 +287,7 @@ const readVideoMetadataStrict = (file) =>
 
 // Convert an input video into a real 9:16 vertical clip before YouTube upload.
 // Uses center-crop (720x1280) and keeps the source audio when the browser supports captureStream.
-const createVerticalShortBlob = (file, startSec = 0, endSec = null, isPro = false) =>
+const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
   new Promise(async (resolve, reject) => {
     if (!(file instanceof Blob)) return reject(new Error('Video file missing'));
     if (typeof MediaRecorder === 'undefined') {
@@ -378,7 +378,8 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null, isPro = fals
           const sx = Math.max(0, (sw - cropW) / 2);
           const sy = Math.max(0, (sh - cropH) / 2);
           ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, 720, 1280);
-          // Free users keep the existing moving watermark. Pro users get a small fixed corner watermark.
+          // Burn a small, moving ShortsPilot watermark into every exported frame.
+          // Its position drifts around the frame so it is less easy to cover with a fixed crop.
           ctx.save();
           const watermarkText = 'ShortsPilot';
           ctx.font = 'bold 16px Arial, sans-serif';
@@ -391,8 +392,8 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null, isPro = fals
           const travelX = Math.max(0, 720 - watermarkWidth - 24);
           const travelY = Math.max(0, 1280 - watermarkHeight - 24);
           const phase = (Number(video.currentTime) || 0) * 0.42;
-          const watermarkX = isPro ? 720 - watermarkWidth - 18 : 12 + (travelX / 2) * (1 + Math.sin(phase));
-          const watermarkY = isPro ? 1280 - watermarkHeight - 24 : 12 + (travelY / 2) * (1 + Math.sin(phase * 0.73 + 1.2));
+          const watermarkX = 12 + (travelX / 2) * (1 + Math.sin(phase));
+          const watermarkY = 12 + (travelY / 2) * (1 + Math.sin(phase * 0.73 + 1.2));
           ctx.globalAlpha = 0.78;
           ctx.fillStyle = 'rgba(0,0,0,0.58)';
           ctx.fillRect(watermarkX, watermarkY, watermarkWidth, watermarkHeight);
@@ -1823,34 +1824,6 @@ const MobileBottomNavBar = React.memo(({ activeTab, onSelectTab, onTriggerUpload
   </nav>
 ));
 
-const ShortsPilotPrivacyPolicyPage = () => (
-  <main className="min-h-screen bg-[#05030a] text-slate-200 px-4 py-10 sm:px-8">
-    <article className="mx-auto max-w-4xl rounded-3xl border border-purple-500/25 bg-[#0b0818] p-6 sm:p-10 shadow-2xl">
-      <a href="/" className="text-cyan-300 text-sm font-bold hover:underline">← Back to ShortsPilot</a>
-      <div className="mt-6 mb-8">
-        <p className="text-xs uppercase tracking-[0.25em] text-pink-300 font-bold">ShortsPilot</p>
-        <h1 className="mt-2 text-3xl sm:text-4xl font-black text-white">Privacy Policy</h1>
-        <p className="mt-3 text-sm text-slate-400">Effective date: November 28, 2026 · Website: https://shortspilot.in</p>
-      </div>
-      <div className="space-y-6 text-sm leading-7 text-slate-300">
-        <section><h2 className="text-lg font-extrabold text-white">1. Introduction</h2><p>ShortsPilot ("we", "our", or "us") provides tools for creating, editing, organizing and publishing short-form videos. This policy explains what information is processed when you use the ShortsPilot website and its connected features.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">2. Information we process</h2><p>Depending on the features you use, ShortsPilot may process your name and email address, account preferences, subscription and payment transaction references, videos and thumbnails you select or upload, generated titles and descriptions, hashtags, publishing schedules, upload results, and technical diagnostic information such as browser and error logs.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">3. Google account and YouTube API data</h2><p>If you choose to connect Google or YouTube, ShortsPilot uses the Google permissions you grant to authenticate your account and perform the YouTube actions you request, which may include viewing relevant channel information and uploading videos with their titles, descriptions and other metadata. We do not access Google account data beyond the permissions and features you authorize.</p><p className="mt-2">ShortsPilot's use and transfer of information received from Google APIs to any other app will comply with the <a className="text-cyan-300 underline" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. We do not sell Google user data, use it for advertising, or use it for purposes unrelated to providing or improving user-facing features. We do not transfer Google user data except as permitted by that policy, including with your consent where required, to provide the requested service, for security, or to comply with law. Human access is limited to permitted circumstances such as your consent, security investigations, legal requirements, or support that you request.</p><p className="mt-2">You can review or revoke third-party access at <a className="text-cyan-300 underline" href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google Account connections</a>. Revoking access may stop connected features from working.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">4. How we use information</h2><p>We use information to operate your account, process videos, create requested metadata and thumbnails, manage your queue and publishing schedule, upload content to accounts you connect, provide support, process subscriptions, prevent abuse, troubleshoot errors and maintain the service.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">5. AI features</h2><p>When you use AI-assisted features, the text, prompts, video-related details or media required for that feature may be sent to the AI service provider configured for that feature. We use such processing to return the requested output, such as titles, descriptions, hashtags or creative suggestions. Do not submit sensitive personal information unless it is necessary and you are comfortable sharing it with the relevant provider. The provider's own privacy terms may also apply.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">6. Storage and retention</h2><p>In the current application, video clips and related media may be stored in browser-based IndexedDB on the device where they are created or uploaded. Some account preferences and Google authorization tokens may be stored in that browser's local storage. Application configuration and transaction records may be processed through the configured Firebase database. These storage locations may not automatically synchronize media between devices. We will update this policy if additional cloud storage, including Google Drive, is enabled.</p><p className="mt-2">We retain information for as long as needed to provide the service, maintain records, resolve disputes and meet legal obligations. Local browser data may remain on your device until you delete it or clear the browser's site data.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">7. Sharing with service providers</h2><p>We may process information through infrastructure and service providers that help operate ShortsPilot, such as Google for sign-in and YouTube API features, Firebase for configured application data, AI providers for requested AI features, and payment providers for subscription transactions. We do not sell personal information. Providers receive information only as needed to perform the relevant service, subject to applicable terms and safeguards.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">8. Security</h2><p>We use reasonable technical and organizational measures intended to protect information. No internet service or storage method can be guaranteed completely secure. Keep your devices and Google account secure, and sign out when using a shared device.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">9. Your choices and deletion requests</h2><p>You may disconnect Google access using Google Account connections. You can remove locally stored ShortsPilot data through your browser's site-data settings. To request deletion of account-related records held by ShortsPilot, email our privacy contact with the subject “ShortsPilot Data Deletion Request” and include the account email address. We may ask you to verify ownership before processing the request. We will handle eligible requests within a reasonable period, subject to legal retention requirements. Deleting browser data does not delete videos already uploaded to YouTube; manage those separately in your YouTube account.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">10. Children's privacy</h2><p>ShortsPilot is not directed to children under 13, and we do not knowingly collect personal information from children under 13. If you believe a child has provided personal information, contact us so we can review the request.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">11. Changes to this policy</h2><p>We may update this policy when our features or practices change. The latest version and effective date will be published on this page.</p></section>
-        <section><h2 className="text-lg font-extrabold text-white">12. Contact us</h2><p>For privacy questions or deletion requests, contact ShortsPilot at: <strong className="text-amber-300">[ADD YOUR REAL SUPPORT EMAIL BEFORE PUBLISHING]</strong>.</p><p>Website: <a className="text-cyan-300 underline" href="https://shortspilot.in">https://shortspilot.in</a></p></section>
-      </div>
-      <div className="mt-10 border-t border-white/10 pt-5 text-xs text-slate-500">© {new Date().getFullYear()} ShortsPilot. All rights reserved.</div>
-    </article>
-  </main>
-);
-
 export default function App() {
   const [googleUser, setGoogleUser] = useState(() => {
     try {
@@ -1933,6 +1906,7 @@ export default function App() {
           maintenanceMode: Boolean(saved.maintenanceMode),
           announcementBanner: saved.announcementBanner || '',
           blockedEmails: Array.isArray(saved.blockedEmails) ? saved.blockedEmails : [],
+          coupons: Array.isArray(saved.coupons) ? saved.coupons : [],
           adsEnabled: saved.adsEnabled !== false,
           adBadgeText: saved.adBadgeText || 'SPONSORED AD',
           adTitleText:
@@ -1962,6 +1936,7 @@ export default function App() {
       maintenanceMode: false,
       announcementBanner: '',
       blockedEmails: [],
+      coupons: [],
       adsEnabled: true,
       adBadgeText: 'SPONSORED AD',
       adTitleText:
@@ -2042,6 +2017,7 @@ export default function App() {
   const [proActionStatus, setProActionStatus] = useState('');
   const [isSavingAdminConfig, setIsSavingAdminConfig] = useState(false);
   const [blockedEmailInput, setBlockedEmailInput] = useState('');
+  const [couponDraft, setCouponDraft] = useState({ code: '', discountType: 'percent', discountValue: '', expiresAt: '', maxUses: '', plan: 'all', firstTimeOnly: false });
   const [liveDbUrl, setLiveDbUrl] = useState(
     () => localStorage.getItem('sp_firebase_url') || DEFAULT_FIREBASE_URL
   );
@@ -2235,7 +2211,7 @@ export default function App() {
         }
         const ratio = media.width / media.height;
         if (Math.abs(ratio - 9 / 16) > 0.025) {
-          fileBlob = await createVerticalShortBlob(fileBlob, 0, media.duration, tier === 'pro');
+          fileBlob = await createVerticalShortBlob(fileBlob, 0, media.duration);
           media = await readVideoMetadataStrict(fileBlob);
         }
         const finalRatio = media.width / media.height;
@@ -2724,7 +2700,7 @@ export default function App() {
       const meta = await readVideoMetadata(file);
       let shortBlob;
       try {
-        shortBlob = await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180), tier === 'pro');
+        shortBlob = await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180));
       } catch (conversionError) {
         setLoginError(`Video conversion failed: ${conversionError?.message || 'Unknown error'}`);
         continue;
@@ -2873,7 +2849,7 @@ export default function App() {
           durLabel,
           highlight.thumbnailHook || defaultHook
         );
-        const segmentBlob = await createVerticalShortBlob(file, startSec, endSec, tier === 'pro');
+        const segmentBlob = await createVerticalShortBlob(file, startSec, endSec);
         setAutoPublishStatus(`Gemini is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
         const segmentMetadata = await requestGeminiMetadata(segmentBlob);
         const aiMeta = {
@@ -3052,10 +3028,6 @@ const loggedTxn = {
   const currentYearlyPrice = globalConfig.yearlyPrice || '3999';
   const currentWatermark = FIXED_BRAND_WATERMARK;
   const safeAdUrl = sanitizeMediaUrl(globalConfig.adClickUrl) || 'https://www.shortspilot.in';
-
-  if (typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/privacy') {
-    return <ShortsPilotPrivacyPolicyPage />;
-  }
 
   if (!isAdminOpen && (globalConfig?.maintenanceMode || isCurrentUserBlocked)) {
     return (
@@ -3693,18 +3665,15 @@ const loggedTxn = {
 
               <footer className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 border-t border-white/10">
                 <span>{FIXED_BRAND_WATERMARK}</span>
-                <div className="flex items-center gap-4">
-                  <a href="/privacy" className="text-cyan-300 hover:underline font-bold">Privacy Policy</a>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requireGoogleAuth(() => setIsTermsOpen(true), 'Terms & Conditions')
-                    }
-                    className="text-cyan-300 hover:underline font-bold cursor-pointer"
-                  >
-                    Terms &amp; Conditions
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    requireGoogleAuth(() => setIsTermsOpen(true), 'Terms & Conditions')
+                  }
+                  className="text-cyan-300 hover:underline font-bold cursor-pointer"
+                >
+                  Terms &amp; Conditions
+                </button>
               </footer>
             </>
           )}
@@ -4761,10 +4730,10 @@ const loggedTxn = {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-2">
                   {[
                     ['Overview', 'overview'], ['Users', 'users'], ['Plans & Pricing', 'plans'],
-                    ['Payments', 'payments'], ['Automation', 'automation'], ['Integrations', 'integrations'], ['Security', 'security'], ['Logs & Backup', 'logs']
+                    ['Payments', 'payments'], ['Coupons', 'coupons'], ['Automation', 'automation'], ['Integrations', 'integrations'], ['Security', 'security'], ['Logs & Backup', 'logs'], ['Settings', 'settings']
                   ].map(([label, key]) => (
                     <button key={key} type="button" onClick={() => setAdminActiveSection(key)}
                       className={`px-2 py-2.5 rounded-xl border font-bold transition-all ${adminActiveSection === key ? 'bg-purple-600/35 border-purple-400 text-white' : 'bg-[#100b1e] border-slate-800 text-slate-400 hover:text-white'}`}>
@@ -4863,6 +4832,35 @@ const loggedTxn = {
                   </div>
                 )}
 
+                {adminActiveSection === 'coupons' && (
+                  <div className="p-4 rounded-2xl bg-[#120d24] border border-fuchsia-500/30 space-y-4">
+                    <div>
+                      <div className="font-bold text-fuchsia-300">Coupon Code Manager</div>
+                      <p className="text-[10px] text-slate-400 mt-1">Create your own coupons here. No sample coupon codes have been added.</p>
+                    </div>
+                    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2">
+                      <input value={couponDraft.code} onChange={(e) => setCouponDraft(v => ({ ...v, code: e.target.value.toUpperCase().replace(/\s/g, '') }))} placeholder="Coupon code" className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
+                      <select value={couponDraft.discountType} onChange={(e) => setCouponDraft(v => ({ ...v, discountType: e.target.value }))} className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white"><option value="percent">Percentage discount (%)</option><option value="fixed">Fixed discount (₹)</option></select>
+                      <input type="number" min="1" value={couponDraft.discountValue} onChange={(e) => setCouponDraft(v => ({ ...v, discountValue: e.target.value }))} placeholder="Discount value" className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
+                      <input type="date" value={couponDraft.expiresAt} onChange={(e) => setCouponDraft(v => ({ ...v, expiresAt: e.target.value }))} className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
+                      <input type="number" min="1" value={couponDraft.maxUses} onChange={(e) => setCouponDraft(v => ({ ...v, maxUses: e.target.value }))} placeholder="Usage limit (blank = unlimited)" className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" />
+                      <select value={couponDraft.plan} onChange={(e) => setCouponDraft(v => ({ ...v, plan: e.target.value }))} className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white"><option value="all">All plans</option><option value="monthly">Monthly plan</option><option value="yearly">Yearly plan</option></select>
+                    </div>
+                    <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" checked={couponDraft.firstTimeOnly} onChange={(e) => setCouponDraft(v => ({ ...v, firstTimeOnly: e.target.checked }))} /> First purchase only</label>
+                    <button type="button" onClick={() => { const code = couponDraft.code.trim(); const value = Number(couponDraft.discountValue); if (!code || !Number.isFinite(value) || value <= 0 || (couponDraft.discountType === 'percent' && value > 100)) { window.alert('Enter a coupon code and a valid discount value. Percentage must be 1–100.'); return; } if ((globalConfig.coupons || []).some(c => c.code === code)) { window.alert('This coupon code already exists.'); return; } setGlobalConfig(prev => ({ ...prev, coupons: [...(prev.coupons || []), { id: `coupon_${Date.now()}`, code, discountType: couponDraft.discountType, discountValue: value, expiresAt: couponDraft.expiresAt || null, maxUses: couponDraft.maxUses ? Number(couponDraft.maxUses) : null, plan: couponDraft.plan, firstTimeOnly: couponDraft.firstTimeOnly, enabled: true, usedCount: 0, createdAt: Date.now() }] })); setCouponDraft({ code: '', discountType: 'percent', discountValue: '', expiresAt: '', maxUses: '', plan: 'all', firstTimeOnly: false }); }} className="px-4 py-2.5 rounded-xl bg-fuchsia-600 text-white font-extrabold">Create Coupon</button>
+                    <div className="space-y-2">
+                      <div className="font-bold text-white">Your coupons ({(globalConfig.coupons || []).length})</div>
+                      {(globalConfig.coupons || []).length === 0 ? <p className="text-slate-500 text-[11px] p-3 rounded-xl border border-dashed border-slate-700">No coupons created yet.</p> : (globalConfig.coupons || []).map(coupon => (
+                        <div key={coupon.id || coupon.code} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#080611] border border-slate-800">
+                          <div><b className="text-white">{coupon.code}</b><div className="text-[10px] text-slate-400">{coupon.discountType === 'percent' ? `${coupon.discountValue}% off` : `₹${coupon.discountValue} off`} • {coupon.plan || 'all plans'} • {coupon.usedCount || 0}{coupon.maxUses ? `/${coupon.maxUses}` : ''} uses{coupon.expiresAt ? ` • Expires ${coupon.expiresAt}` : ''}</div></div>
+                          <div className="flex items-center gap-2"><button type="button" onClick={() => setGlobalConfig(prev => ({ ...prev, coupons: (prev.coupons || []).map(c => c.id === coupon.id ? { ...c, enabled: !c.enabled } : c) }))} className={`px-3 py-1.5 rounded-lg font-bold ${coupon.enabled ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-200'}`}>{coupon.enabled ? 'Active' : 'Disabled'}</button><button type="button" onClick={() => { if (window.confirm(`Delete coupon ${coupon.code}?`)) setGlobalConfig(prev => ({ ...prev, coupons: (prev.coupons || []).filter(c => c.id !== coupon.id) })); }} className="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-bold">Delete</button></div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-amber-300">Remember to use “Save All Full Control Settings” in Settings to persist coupon configuration to Firebase. Coupon redemption and payment-side validation must also be implemented server-side before coupons can safely discount real orders.</p>
+                  </div>
+                )}
+
                 {adminActiveSection === 'payments' && (
                   <div className="p-4 rounded-2xl bg-[#120d24] border border-amber-400/30 space-y-2">
                     <div className="font-bold text-amber-300">Payments & Revenue Records</div>
@@ -4920,6 +4918,8 @@ const loggedTxn = {
                   </div>
                 )}
 
+                {adminActiveSection === 'settings' && (
+                <div className="space-y-4">
                 <div className="p-3.5 rounded-2xl bg-[#120d24] border border-purple-500/30 space-y-2.5">
                   <div className="font-bold text-purple-300">Engine &amp; Access Controls</div>
                   <div className="flex items-center justify-between gap-2">
@@ -5287,6 +5287,8 @@ const loggedTxn = {
                     </div>
                   ))}
                 </div>
+                </div>
+                )}
               </div>
             )}
           </div>
