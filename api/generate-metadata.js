@@ -1,297 +1,156 @@
 
-// Vercel API: /api/generate-metadata
-// Required Environment Variable: GEMINI_API_KEY
-// Optional: GEMINI_MODEL
-// Optional: GEMINI_FALLBACK_MODEL
+const GROQ_API_URL =
+  "https://api.groq.com/openai/v1/chat/completions";
 
-const sleep = (ms) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
-async function callGemini({ apiKey, model, parts }) {
-  const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+function extractJSON(content) {
+  const cleaned = String(content || "")
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .trim();
 
-  let lastError = "Gemini request failed.";
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts
-            }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.4,
-            maxOutputTokens: 1200
-          }
-        })
-      });
-
-      const responseData = await response.json().catch(() => ({}));
-
-      if (response.ok) {
-        return responseData;
-      }
-
-      lastError =
-        responseData?.error?.message ||
-        `Gemini API error (${response.status})`;
-
-      const retryable = [
-        408, 429, 500, 502, 503, 504
-      ].includes(response.status);
-
-      if (!retryable) {
-        const error = new Error(lastError);
-        error.status = response.status;
-        throw error;
-      }
-
-      if (attempt < 3) {
-        const retryAfter = Number(
-          response.headers.get("retry-after")
-        );
-
-        const delay =
-          Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1000, 10000)
-            : 1000 * (2 ** (attempt - 1));
-
-        await sleep(delay);
-      }
-
-    } catch (error) {
-      if (error.status) throw error;
-
-      lastError =
-        error.message || "Gemini network request failed.";
-
-      if (attempt < 3) {
-        await sleep(1000 * (2 ** (attempt - 1)));
-      }
-    }
+  if (start === -1 || end === -1) {
+    throw new Error("Invalid JSON response from Groq.");
   }
 
-  const error = new Error(lastError);
-  error.status = 503;
-  throw error;
+  return JSON.parse(cleaned.slice(start, end + 1));
 }
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-
     return res.status(405).json({
-      error: "Method not allowed"
+      error: "Method not allowed",
     });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
 
   if (!apiKey) {
     return res.status(500).json({
-      error: "GEMINI_API_KEY is missing in Vercel Environment Variables."
+      error: "GROQ_API_KEY is missing.",
     });
   }
 
   try {
-    const {
-      frames,
-      duration
-    } = req.body || {};
+    const { duration, frames } = req.body || {};
 
-    if (!Array.isArray(frames) || frames.length < 2) {
+    if (!Array.isArray(frames) || frames.length === 0) {
       return res.status(400).json({
-        error: "At least two video frames are required."
+        error: "Video frames are required.",
       });
     }
 
-    const parts = [
-      {
-        text:
-          `Analyze these frames from a ${Number(duration) || "unknown"} second video.\n\n` +
-          `Generate accurate YouTube Shorts metadata based only on visible content.\n\n` +
-          `Return valid JSON:\n` +
-          `{\n` +
-          `  "title": "Engaging title under 90 characters",\n` +
-          `  "description": "1-3 natural sentences",\n` +
-          `  "hashtags": ["#Shorts", "#relevantTag", "#relevantTag2"],\n` +
-          `  "thumbnailHook": "2-5 words"\n` +
-          `}\n\n` +
-          `Do not invent facts. Use relevant hashtags. Avoid repetitive generic metadata.`
-      }
-    ];
-
-    for (const frame of frames.slice(0, 16)) {
-      if (!frame || !frame.data) continue;
-
-      const rawData = String(frame.data);
-
-      const match = rawData.match(
-        /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/s
-      );
-
-      const imageData = match ? match[2] : rawData;
-      const mimeType = match ? match[1] : "image/jpeg";
-
-      parts.push({
-        text: `Video frame at ${Number(frame.time) || 0} seconds`
-      });
-
-      parts.push({
-        inline_data: {
-          mime_type: mimeType,
-          data: imageData
+    // This model is text-only. Use the frame timestamps
+    // as context; do not send image data to this model.
+    const frameDetails = frames
+      .slice(0, 16)
+      .map((frame, index) => {
+        if (typeof frame === "string") {
+          return `Frame ${index + 1}: timestamp unavailable`;
         }
-      });
-    }
 
-    if (parts.length < 5) {
-      return res.status(400).json({
-        error: "Video frames contain insufficient image data."
-      });
-    }
+        return `Frame ${index + 1}: timestamp ${
+          frame?.time ?? "unknown"
+        } seconds`;
+      })
+      .join("\n");
 
-    // Primary model
-    const primaryModel =
-      process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    const prompt = `
+You are an expert YouTube Shorts SEO and content specialist.
 
-    // Set only a model ID verified in Google AI Studio.
-    const fallbackModel =
-      process.env.GEMINI_FALLBACK_MODEL || "";
+Create engaging YouTube Shorts metadata.
 
-    let result;
-    let usedModel = primaryModel;
+Video duration: ${Number(duration) || "Unknown"} seconds.
 
-    try {
-      result = await callGemini({
-        apiKey,
-        model: primaryModel,
-        parts
-      });
+Available frame timestamps:
+${frameDetails}
 
-    } catch (primaryError) {
-      const isTemporary = [
-        408, 429, 500, 502, 503, 504
-      ].includes(primaryError.status);
+Generate:
+1. A catchy and searchable YouTube Shorts title.
+2. An engaging SEO-friendly description.
+3. Relevant hashtags.
+4. A short, powerful thumbnail hook.
 
-      if (
-        !fallbackModel ||
-        fallbackModel === primaryModel ||
-        !isTemporary
-      ) {
-        throw primaryError;
-      }
+Return ONLY valid JSON in this exact format:
 
-      try {
-        result = await callGemini({
-          apiKey,
-          model: fallbackModel,
-          parts
-        });
+{
+  "title": "Your title here",
+  "description": "Your description here",
+  "hashtags": ["#Shorts", "#Trending"],
+  "thumbnailHook": "Watch This!"
+}
 
-        usedModel = fallbackModel;
+Rules:
+- Make the title engaging and concise.
+- Use natural, readable language.
+- Include relevant search keywords.
+- Do not invent video events or details.
+- Keep the thumbnail hook short.
+- Return hashtags as an array.
+- Do not include Markdown or explanations.
+`;
 
-      } catch (fallbackError) {
-        console.error("Gemini primary and fallback failed:", {
-          primary: primaryError.message,
-          fallback: fallbackError.message
-        });
-
-        const error = new Error(
-          "Gemini is temporarily busy on both models. " +
-          "Please try again in a few minutes."
-        );
-
-        error.status = fallbackError.status || 503;
-        throw error;
-      }
-    }
-
-    const output =
-      result?.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || "")
-        .join("")
-        .trim();
-
-    if (!output) {
-      return res.status(502).json({
-        error: "Gemini returned an empty response."
-      });
-    }
-
-    let data;
-
-    try {
-      data = JSON.parse(output);
-    } catch {
-      return res.status(502).json({
-        error: "Gemini returned invalid JSON."
-      });
-    }
-
-    const title = String(data.title || "").trim();
-
-    const description = String(
-      data.description || ""
-    ).trim();
-
-    const hashtags = [
-      ...new Set(
-        (Array.isArray(data.hashtags) ? data.hashtags : [])
-          .map((tag) => {
-            const clean = String(tag)
-              .trim()
-              .replace(/[^\p{L}\p{N}_#]/gu, "");
-
-            if (!clean) return "";
-
-            return clean.startsWith("#")
-              ? clean
-              : `#${clean}`;
-          })
-          .filter((tag) => tag.length > 1)
-      )
-    ].slice(0, 5);
-
-    if (!title || !description || !hashtags.length) {
-      return res.status(502).json({
-        error: "Gemini metadata was incomplete."
-      });
-    }
-
-    return res.status(200).json({
-      title: title.slice(0, 95),
-      description: description.slice(0, 1800),
-      hashtags,
-      thumbnailHook: String(
-        data.thumbnailHook || title
-      ).trim().slice(0, 40),
-      model: usedModel
+    const response = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          {
+            role: "user",
+            content: prompt,
+          },
+        ],
+        temperature: 0.7,
+        max_tokens: 1200,
+      }),
     });
 
+    const result = await response.json();
+
+    if (!response.ok) {
+      console.error("Groq API error:", result);
+
+      return res.status(response.status).json({
+        error:
+          result?.error?.message ||
+          "Groq API request failed.",
+      });
+    }
+
+    const generatedText =
+      result?.choices?.[0]?.message?.content;
+
+    if (!generatedText) {
+      throw new Error("Groq returned an empty response.");
+    }
+
+    const metadata = extractJSON(generatedText);
+
+    return res.status(200).json({
+      title: String(metadata.title || ""),
+      description: String(metadata.description || ""),
+      hashtags: Array.isArray(metadata.hashtags)
+        ? metadata.hashtags.map(String)
+        : [],
+      thumbnailHook: String(
+        metadata.thumbnailHook || ""
+      ),
+    });
   } catch (error) {
-    console.error("Generate metadata error:", error);
+    console.error("Metadata generation error:", error);
 
-    const status = [
-      400, 401, 403, 404, 408,
-      429, 500, 502, 503, 504
-    ].includes(error.status)
-      ? (error.status >= 500 ? 503 : error.status)
-      : 503;
-
-    return res.status(status).json({
+    return res.status(500).json({
       error:
         error.message ||
-        "Metadata generation failed. Please try again shortly."
+        "Failed to generate metadata.",
     });
   }
 }
