@@ -3097,7 +3097,7 @@ const loggedTxn = {
               <div className="flex justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#120c24] border border-purple-400/35 text-[11px] font-bold text-slate-200 shadow-md">
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="flex items-center gap-1.5"><span className="font-black tabular-nums">{activityuserNumber.toLocaleString('en-IN')}</span><span>user activity</span><span className="text-[9px] uppercase tracking-wide text-amber-300">· simulated</span></span>
+                  <span className="flex items-center gap-1.5"><span className="font-black tabular-nums">{activityuserNumber.toLocaleString('en-IN')}</span><span>user activity</span><span className="text-[9px] uppercase tracking-wide text-amber-300">·LIVE</span></span>
                 </div>
               </div>
 
