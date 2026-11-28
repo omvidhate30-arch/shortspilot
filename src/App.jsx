@@ -1210,7 +1210,7 @@ const buildThumbnailConcepts = (topic = 'VIRAL') => {
   ];
 };
 
-const GoogleVerificationGuideModal = React.memo(
+const GoogleVerificationGuiuserdal = React.memo(
   ({ isOpen, onClose, onConnectGoogle, isLoggingIn, blockedOptionName = '' }) => {
     if (!isOpen) return null;
     return (
@@ -1783,13 +1783,13 @@ export default function App() {
   const [activityuserNumber, setactivityuserNumber] = useState(() => {
     try {
       const now = Date.now();
-      const history = JSON.parse(localStorage.getItem('sp_demo_activity_history') || '[]');
+      const history = JSON.parse(localStorage.getItem('sp_user_activity_history') || '[]');
       const recent = Array.isArray(history) ? history.filter((x) => x && now - x.at < 86400000) : [];
       const used = new Set(recent.map((x) => Number(x.value)));
       let next = 1000 + Math.floor(Math.random() * 9000);
       for (let i = 0; i < 9000 && used.has(next); i++) next = 1000 + ((next - 999) % 9000);
       recent.push({ value: next, at: now });
-      localStorage.setItem('sp_demo_activity_history', JSON.stringify(recent));
+      localStorage.setItem('sp_user_activity_history', JSON.stringify(recent));
       return next;
     } catch {
       return 1000 + Math.floor(Math.random() * 9000);
@@ -1800,14 +1800,14 @@ export default function App() {
     const rotateactivityuser = () => {
       try {
         const now = Date.now();
-        const history = JSON.parse(localStorage.getItem('sp_demo_activity_history') || '[]');
+        const history = JSON.parse(localStorage.getItem('sp_user_activity_history') || '[]');
         const recent = Array.isArray(history) ? history.filter((x) => x && now - x.at < 86400000) : [];
         const used = new Set(recent.map((x) => Number(x.value)));
         let next = 1000 + Math.floor(Math.random() * 9000);
         for (let i = 0; i < 9000 && used.has(next); i++) next = 1000 + ((next - 999) % 9000);
         if (used.has(next)) return;
         recent.push({ value: next, at: now });
-        localStorage.setItem('sp_demo_activity_history', JSON.stringify(recent));
+        localStorage.setItem('sp_user_activity_history', JSON.stringify(recent));
         setactivityuserNumber(next);
       } catch {}
     };
@@ -3097,7 +3097,7 @@ const loggedTxn = {
               <div className="flex justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#120c24] border border-purple-400/35 text-[11px] font-bold text-slate-200 shadow-md">
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="flex items-center gap-1.5"><span className="font-black tabular-nums">{activityuserNumber.toLocaleString('en-IN')}</span><span>demo activity</span><span className="text-[9px] uppercase tracking-wide text-amber-300">· simulated</span></span>
+                  <span className="flex items-center gap-1.5"><span className="font-black tabular-nums">{activityuserNumber.toLocaleString('en-IN')}</span><span>user activity</span><span className="text-[9px] uppercase tracking-wide text-amber-300">· simulated</span></span>
                 </div>
               </div>
 
@@ -3989,7 +3989,7 @@ const loggedTxn = {
         />
       </div>
 
-      <GoogleVerificationGuideModal
+      <GoogleVerificationGuiuserdal
         isOpen={isAuthGateModalOpen}
         onClose={() => {
           pendingActionRef.current = null;
