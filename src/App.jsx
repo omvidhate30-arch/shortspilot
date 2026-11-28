@@ -3199,23 +3199,8 @@ const loggedTxn = {
                 </div>
               </div>
 
-              <section className="p-4 lg:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-[#111b2c] to-purple-950/80 border border-emerald-400/40 shadow-lg space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/30 flex items-center justify-center"><Gift className="w-5 h-5 text-emerald-300" /></div>
-                    <div><h2 className="text-sm lg:text-base font-extrabold text-white">Refer &amp; Earn</h2><p className="text-[11px] text-slate-300">Invite friends to ShortsPilot</p></div>
-                  </div>
-                  <button type="button" onClick={() => setActiveTab('referrals')} className="text-xs font-extrabold text-emerald-300 hover:underline">View rewards →</button>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹99 plan</div><b className="text-emerald-300 text-sm">You get 7 days free</b></div>
-                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹1,499 plan</div><b className="text-emerald-300 text-sm">You get 2 months free</b></div>
-                </div>
-                <button type="button" onClick={handleCopyReferralLink} className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] text-xs font-black flex items-center justify-center gap-2 hover:brightness-110 transition">
-                  <Copy className="w-4 h-4" /> {referralCopied ? 'Referral link copied!' : 'Copy My Referral Link'}
-                </button>
-                <p className="text-[10px] text-slate-400">Your referral code: <b className="text-emerald-200">{referralCode}</b></p>
-              </section>
+              {/* Removed duplicate large Refer & Earn home banner. Use the sidebar/menu Refer & Earn entry to open the dedicated rewards page. */}
+
 
               {globalConfig?.adsEnabled && (
                 <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#1d1236] via-[#131a2e] to-[#241129] border border-amber-400/45 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-lg">
