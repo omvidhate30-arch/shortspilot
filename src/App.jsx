@@ -1780,10 +1780,10 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [isAuthGateModalOpen, setIsAuthGateModalOpen] = useState(false);
-  const [demoActivityNumber, setDemoActivityNumber] = useState(() => {
+  const [ActivityNumber, setActivityNumber] = useState(() => {
     try {
       const now = Date.now();
-      const history = JSON.parse(localStorage.getItem('sp_demo_activity_history') || '[]');
+      const history = JSON.parse(localStorage.getItem('sp__activity_history') || '[]');
       const recent = Array.isArray(history) ? history.filter((x) => x && now - x.at < 86400000) : [];
       const used = new Set(recent.map((x) => Number(x.value)));
       let next = 1000 + Math.floor(Math.random() * 9000);
@@ -1797,7 +1797,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    const rotateDemoActivity = () => {
+    const rotateActivity = () => {
       try {
         const now = Date.now();
         const history = JSON.parse(localStorage.getItem('sp_demo_activity_history') || '[]');
@@ -1808,10 +1808,10 @@ export default function App() {
         if (used.has(next)) return;
         recent.push({ value: next, at: now });
         localStorage.setItem('sp_demo_activity_history', JSON.stringify(recent));
-        setDemoActivityNumber(next);
+        setActivityNumber(next);
       } catch {}
     };
-    const timer = window.setInterval(rotateDemoActivity, 45000);
+    const timer = window.setInterval(rotateActivity, 45000);
     return () => window.clearInterval(timer);
   }, []);
   const [blockedOptionName, setBlockedOptionName] = useState('');
