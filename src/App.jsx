@@ -1935,6 +1935,7 @@ export default function App() {
   );
   const activeAccountEmail = getActiveAccountKey(googleUser);
   const [referralCopied, setReferralCopied] = useState(false);
+  const [isReferralModalOpen, setIsReferralModalOpen] = useState(false);
   const referralSeed = String(googleUser?.sub || googleUser?.id || googleUser?.email || 'guest').toLowerCase();
   const referralHash = Array.from(referralSeed).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7);
   const referralCode = `SP${referralHash.toString(36).toUpperCase()}`;
@@ -3483,31 +3484,22 @@ const loggedTxn = {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
-                <div className="p-4 rounded-[24px] bg-gradient-to-r from-[#0e1a2b] to-[#1a0c2e] border border-cyan-500/40 flex items-center justify-between shadow-lg">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
-                      <ImageIcon className="w-5 h-5 text-cyan-300" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-extrabold text-white">9:16 Auto Thumbnail</h3>
-                      <p className="text-[10.5px] text-slate-300">
-                        Active Hook:{' '}
-                        <span className="text-amber-300 font-bold">
-                          {selectedThumbConcept?.hookText}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requireGoogleAuth(() => setIsThumbnailModalOpen(true), '9:16 Thumbnail Preset')
-                    }
-                    className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-[11px] font-extrabold cursor-pointer shadow-md"
-                  >
-                    Choose Style
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => requireGoogleAuth(() => setIsReferralModalOpen(true), 'Refer & Earn')}
+                  className="w-full p-4 rounded-[24px] bg-gradient-to-r from-emerald-950/90 via-[#10252a] to-purple-950/90 border border-emerald-400/50 flex items-center justify-between gap-3 text-left shadow-lg hover:border-emerald-300 hover:brightness-110 transition-all cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-10 h-10 rounded-2xl bg-emerald-400/15 border border-emerald-300/40 flex items-center justify-center shrink-0">
+                      <Gift className="w-5 h-5 text-emerald-300" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold text-white">Refer &amp; Earn</span>
+                      <span className="block text-[10.5px] text-emerald-100">Invite friends • Get free subscription</span>
+                    </span>
+                  </span>
+                  <span className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#04110f] text-[11px] font-extrabold shrink-0">Open</span>
+                </button>
 
                 <div className="p-4 rounded-[24px] bg-[#110c22] border border-emerald-500/40 flex items-center justify-between gap-2">
                   <div>
@@ -4166,6 +4158,33 @@ const loggedTxn = {
         isLoggingIn={isLoggingIn}
         blockedOptionName={blockedOptionName}
       />
+
+      {isReferralModalOpen && isGoogleConnected && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm" onClick={() => setIsReferralModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="referral-modal-title" onClick={(e) => e.stopPropagation()} className="relative w-full max-w-lg rounded-3xl bg-[#0b0818] border border-emerald-400/50 p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl shadow-emerald-950/40">
+            <button type="button" aria-label="Close referral popup" onClick={() => setIsReferralModalOpen(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            <div className="flex items-center gap-3 pr-8">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-400/15 border border-emerald-300/30 flex items-center justify-center"><Gift className="w-6 h-6 text-emerald-300" /></div>
+              <div><h2 id="referral-modal-title" className="text-xl font-black text-white">Refer &amp; Earn</h2><p className="text-xs text-slate-400">Invite friends to ShortsPilot and earn free time.</p></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-400/30"><p className="text-[11px] text-slate-300">Friend buys ₹99 plan</p><p className="text-2xl font-black text-emerald-300 mt-1">7 days free</p></div>
+              <div className="p-4 rounded-2xl bg-purple-950/40 border border-purple-400/30"><p className="text-[11px] text-slate-300">Friend buys ₹1,499 plan</p><p className="text-2xl font-black text-purple-300 mt-1">2 months free</p></div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+              <p className="text-xs font-bold text-slate-300">Your personal referral code</p>
+              <p className="text-xl font-black tracking-widest text-white">{referralCode}</p>
+              <p className="text-xs text-cyan-200 break-all">{referralLink}</p>
+              <button type="button" onClick={handleCopyReferralLink} className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] font-black text-sm flex items-center justify-center gap-2 hover:brightness-110"><Copy className="w-4 h-4" />{referralCopied ? 'Referral link copied!' : 'Copy My Referral Link'}</button>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-sm font-extrabold text-white">How it works</h3>
+              <ol className="list-decimal pl-5 space-y-1 text-xs leading-5 text-slate-300"><li>Copy your personal referral link and share it with a friend.</li><li>Your friend signs up through your link and purchases an eligible plan.</li><li>After payment is successfully verified, your reward becomes eligible.</li></ol>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[11px] leading-5 text-amber-100">No self-referrals or fake accounts. Rewards are granted only for eligible verified purchases. Referral payment verification and automatic subscription credit require the server-side referral/payment integration to be enabled.</div>
+          </div>
+        </div>
+      )}
 
       {isTermsOpen && isGoogleConnected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
