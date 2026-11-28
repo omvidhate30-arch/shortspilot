@@ -1,13 +1,17 @@
+
 // Vercel serverless endpoint: /api/analyze-highlights
 // Keep GEMINI_API_KEY in Vercel Environment Variables.
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-    return res.status(405).json({ error: "Method not allowed" });
+    return res.status(405).json({
+      error: "Method not allowed"
+    });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
+
   if (!apiKey) {
     return res.status(500).json({
       error: "GEMINI_API_KEY is not configured on the server."
@@ -15,7 +19,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { frames, duration, requestedClips = 3 } = req.body || {};
+    const {
+      frames,
+      duration,
+      requestedClips = 3
+    } = req.body || {};
 
     if (!Array.isArray(frames) || frames.length < 2) {
       return res.status(400).json({
@@ -49,19 +57,29 @@ export default async function handler(req, res) {
       };
     });
 
+    const clipCount = Math.max(
+      1,
+      Math.min(5, Number(requestedClips) || 3)
+    );
+
     const parts = [
       {
         text:
-          `Analyze these sampled frames from a video. Video duration: ${Number(duration) || "unknown"} seconds. ` +
-          `Suggest exactly ${Math.max(1, Math.min(5, Number(requestedClips) || 3))} distinct highlight segments ` +
-          `suitable for YouTube Shorts. Use timestamps in seconds. Each segment should be 15 to 60 seconds ` +
-          `when the source allows it, avoid overlap, avoid dead/blank sections, and do not invent events not visible. ` +
-          `Return ONLY valid JSON in this schema: ` +
+          `Analyze these sampled frames from a video. ` +
+          `Video duration: ${Number(duration) || "unknown"} seconds. ` +
+          `Suggest exactly ${clipCount} distinct highlight segments ` +
+          `suitable for YouTube Shorts. Use timestamps in seconds. ` +
+          `Each segment should be 15 to 60 seconds when the source allows it, ` +
+          `avoid overlap, avoid dead or blank sections, and do not invent ` +
+          `events not visible. Return ONLY valid JSON in this schema: ` +
           `{"highlights":[{"start":0,"end":30,"reason":"...","hook":"..."}]}. ` +
-          `The timestamps supplied with each image identify its approximate position in the video.`
+          `The timestamps supplied with each image identify its approximate ` +
+          `position in the video.`
       },
       ...safeFrames.flatMap((frame) => [
-        { text: `Frame timestamp: ${frame.timestamp} seconds` },
+        {
+          text: `Frame timestamp: ${frame.timestamp} seconds`
+        },
         {
           inline_data: {
             mime_type: frame.mimeType,
@@ -72,13 +90,20 @@ export default async function handler(req, res) {
     ];
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" +
         encodeURIComponent(apiKey),
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({
-          contents: [{ role: "user", parts }],
+          contents: [
+            {
+              role: "user",
+              parts
+            }
+          ],
           generationConfig: {
             responseMimeType: "application/json",
             temperature: 0.2
@@ -90,17 +115,21 @@ export default async function handler(req, res) {
     const result = await response.json();
 
     if (!response.ok) {
+      console.error("Gemini API error:", result);
+
       return res.status(response.status).json({
-        error: result?.error?.message || "Gemini request failed."
+        error:
+          result?.error?.message ||
+          "Gemini request failed."
       });
     }
 
-    const text = result?.candidates?.[0]?.content?.parts
+    const output = result?.candidates?.[0]?.content?.parts
       ?.map((part) => part.text || "")
       .join("")
       .trim();
 
-    if (!text) {
+    if (!output) {
       return res.status(502).json({
         error: "Gemini returned an empty response."
       });
@@ -109,23 +138,29 @@ export default async function handler(req, res) {
     let parsed;
 
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(output);
     } catch {
       return res.status(502).json({
-        error: "Gemini returned invalid JSON.",
-        raw: text
+        error: "Gemini returned invalid JSON."
       });
     }
 
     const maxDuration =
-      Number(duration) > 0 ? Number(duration) : Infinity;
+      Number(duration) > 0
+        ? Number(duration)
+        : Infinity;
 
     const highlights = (
-      Array.isArray(parsed.highlights) ? parsed.highlights : []
+      Array.isArray(parsed.highlights)
+        ? parsed.highlights
+        : []
     )
       .map((item) => ({
         start: Math.max(0, Number(item.start) || 0),
-        end: Math.min(maxDuration, Number(item.end) || 0),
+        end: Math.min(
+          maxDuration,
+          Number(item.end) || 0
+        ),
         reason: String(item.reason || ""),
         hook: String(item.hook || "")
       }))
@@ -138,9 +173,13 @@ export default async function handler(req, res) {
       });
     }
 
-    return res.status(200).json({ highlights });
+    return res.status(200).json({
+      highlights
+    });
 
   } catch (error) {
+    console.error("Analyze highlights error:", error);
+
     return res.status(400).json({
       error: error?.message || "Invalid request."
     });
