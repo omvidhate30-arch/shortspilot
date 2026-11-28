@@ -1,21 +1,13 @@
-// Vercel serverless endpoint: /api/generate-metadata
-// Groq Vision integration.
-// Add GROQ_API_KEY and GROQ_VISION_MODEL in Vercel Environment Variables.
+
+// Vercel API: /api/generate-metadata
+// Groq Vision API for YouTube Shorts metadata
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function retryDelay(response, attempt) {
-  const retryAfter = Number(response?.headers?.get("retry-after"));
-  if (Number.isFinite(retryAfter) && retryAfter > 0) {
-    return Math.min(retryAfter * 1000, 15000);
-  }
-  return Math.min(1000 * (2 ** (attempt - 1)), 8000);
-}
 
 async function callGroq({ apiKey, model, messages }) {
   let lastError = "Groq request failed.";
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
     let response;
 
     try {
@@ -37,7 +29,7 @@ async function callGroq({ apiKey, model, messages }) {
         }
       );
     } catch (error) {
-      lastError = error?.message || "Could not connect to Groq.";
+      lastError = error.message || "Could not connect to Groq.";
       if (attempt < 3) await sleep(1000 * (2 ** (attempt - 1)));
       continue;
     }
@@ -48,15 +40,13 @@ async function callGroq({ apiKey, model, messages }) {
 
     lastError = data?.error?.message || `Groq API error (${response.status})`;
 
-    const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
-
-    if (!retryable) {
+    if (![408, 429, 500, 502, 503, 504].includes(response.status)) {
       const error = new Error(lastError);
       error.status = response.status;
       throw error;
     }
 
-    if (attempt < 3) await sleep(retryDelay(response, attempt));
+    if (attempt < 3) await sleep(1000 * (2 ** (attempt - 1)));
   }
 
   const error = new Error(lastError);
@@ -81,53 +71,68 @@ function parseFrameData(value) {
   }
 
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
-    throw new Error("A sampled frame is not valid base64 image data.");
+    throw new Error("Invalid base64 image data.");
   }
 
   return { mimeType: "image/jpeg", data: raw };
 }
 
 function buildMessages(frames, duration) {
-  const content = [{
-    type: "text",
-    text:
-      `You are an expert YouTube Shorts editor and metadata writer. ` +
-      `Analyze the sampled video frames as one complete short video. ` +
-      `Video duration is ${Number(duration) || "unknown"} seconds, ` +
-      `but duration and frame count are technical metadata, not the subject.\n\n` +
+  const content = [
+    {
+      type: "text",
+      text: `
+You are an expert YouTube Shorts content analyst and SEO writer.
 
-      `First identify the actual visible subject, action, setting, mood, ` +
-      `and most interesting moment. Then write metadata that accurately ` +
-      `matches that content. If the frames do not provide enough context, ` +
-      `use a concise neutral description of only what is clearly visible. Never guess.\n\n` +
+Analyze all supplied video frames together.
 
-      `TITLE RULES: Write one natural, curiosity-building title under 70 characters. ` +
-      `Make it specific to the visible event or subject. Avoid vague clickbait, ` +
-      `false claims, all-caps spam, and generic phrases such as Viral Video, ` +
-      `Must Watch, Insane Moment. Do not repeat the same title structure across videos. ` +
-      `Do not mention seconds, duration, number of frames, editing speed, or montage ` +
-      `unless that is genuinely the video's topic.\n\n` +
+Video duration: ${Number(duration) || "unknown"} seconds.
 
-      `DESCRIPTION RULES: Write 1-2 useful, natural sentences about what viewers actually see. ` +
-      `Add context only when supported by the frames. Do not begin with filler such as ` +
-      `Watch this, Check out this, or A fast-paced video. Do not mention duration, ` +
-      `frame counts, or technical editing details. Avoid keyword stuffing.\n\n` +
+FIRST identify:
+- The actual subject of the video.
+- What is happening.
+- The setting and visible objects.
+- The most interesting or surprising moment.
+- The mood or purpose of the video.
 
-      `HASHTAG RULES: Return 3-5 concise hashtags closely related to the actual subject ` +
-      `and action. Include #Shorts once. Do not automatically add #Viral, #Trending, ` +
-      `#ForYou, or #MustWatch unless truly relevant. Avoid duplicates.\n\n` +
+TITLE:
+- Write one engaging, natural title under 70 characters.
+- Make it specific to the actual video.
+- Use curiosity without misleading viewers.
+- Never mention frame count, video duration, or editing speed.
+- Avoid generic titles like "Amazing Viral Video" or "Must Watch".
 
-      `THUMBNAIL HOOK: 2-5 short words, accurate to the main visible moment.\n\n` +
+DESCRIPTION:
+- Write 1-2 natural sentences.
+- Describe what actually happens in the video.
+- Do not invent people, locations, events, or facts.
+- Avoid repetitive filler and keyword stuffing.
 
-      `Return JSON only using this exact schema: ` +
-      `{"title":"specific title under 70 characters",` +
-      `"description":"1-2 natural content-specific sentences",` +
-      `"hashtags":["#Shorts","#subjectTag","#actionTag"],` +
-      `"thumbnailHook":"2-5 words"}.\n\n` +
+HASHTAGS:
+- Return 3-5 relevant hashtags.
+- Include #Shorts once.
+- Choose hashtags based on the actual video subject.
+- Do not automatically use #Viral or #Trending.
 
-      `Quality check: Could this title and description fit thousands of unrelated videos? ` +
-      `If yes, make them more specific. Never invent names, locations, identities, events, or outcomes.`
-  }];
+THUMBNAIL HOOK:
+- Return 2-5 short, interesting words.
+- Must match the visible content.
+
+IMPORTANT:
+Every video's metadata must be different when its content is different.
+Do not use generic templates.
+Do not describe technical video properties as the video topic.
+
+Return valid JSON only:
+{
+  "title": "Specific video title",
+  "description": "Natural content-specific description",
+  "hashtags": ["#Shorts", "#RelevantTopic"],
+  "thumbnailHook": "Short hook"
+}
+`
+    }
+  ];
 
   for (const frame of frames.slice(0, 12)) {
     if (!frame?.data) continue;
@@ -153,22 +158,19 @@ function buildMessages(frames, duration) {
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-    return res.status(405).json({ error: "Method not allowed" });
+    return res.status(405).json({
+      error: "Method not allowed"
+    });
   }
 
   const apiKey = process.env.GROQ_API_KEY;
-  const primaryModel = process.env.GROQ_VISION_MODEL;
-  const fallbackModel = process.env.GROQ_FALLBACK_VISION_MODEL || "";
+
+  const model =
+    process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 
   if (!apiKey) {
     return res.status(500).json({
       error: "GROQ_API_KEY is missing in Vercel Environment Variables."
-    });
-  }
-
-  if (!primaryModel) {
-    return res.status(500).json({
-      error: "GROQ_VISION_MODEL is missing. Set a vision-capable model ID from your Groq Console."
     });
   }
 
@@ -189,38 +191,18 @@ export default async function handler(req, res) {
 
     if (imageCount < 2) {
       return res.status(400).json({
-        error: "At least two valid video frame images are required."
+        error: "At least two valid video frames are required."
       });
     }
 
-    let result;
-    let usedModel = primaryModel;
+    const result = await callGroq({
+      apiKey,
+      model,
+      messages
+    });
 
-    try {
-      result = await callGroq({
-        apiKey,
-        model: primaryModel,
-        messages
-      });
-    } catch (primaryError) {
-      const temporary = [408, 429, 500, 502, 503, 504].includes(
-        primaryError.status
-      );
-
-      if (!fallbackModel || fallbackModel === primaryModel || !temporary) {
-        throw primaryError;
-      }
-
-      result = await callGroq({
-        apiKey,
-        model: fallbackModel,
-        messages
-      });
-
-      usedModel = fallbackModel;
-    }
-
-    const output = result?.choices?.[0]?.message?.content?.trim();
+    const output =
+      result?.choices?.[0]?.message?.content?.trim();
 
     if (!output) {
       return res.status(502).json({
@@ -245,19 +227,21 @@ export default async function handler(req, res) {
     const title = String(data.title || "").trim();
     const description = String(data.description || "").trim();
 
-    const hashtags = [...new Set(
-      (Array.isArray(data.hashtags) ? data.hashtags : [])
-        .map((tag) => {
-          const clean = String(tag)
-            .trim()
-            .replace(/[^\p{L}\p{N}_#]/gu, "");
+    const hashtags = [
+      ...new Set(
+        (Array.isArray(data.hashtags) ? data.hashtags : [])
+          .map((tag) => {
+            const clean = String(tag)
+              .trim()
+              .replace(/[^\p{L}\p{N}_#]/gu, "");
 
-          return clean
-            ? (clean.startsWith("#") ? clean : `#${clean}`)
-            : "";
-        })
-        .filter((tag) => tag.length > 1)
-    )].slice(0, 5);
+            return clean
+              ? (clean.startsWith("#") ? clean : `#${clean}`)
+              : "";
+          })
+          .filter((tag) => tag.length > 1)
+      )
+    ].slice(0, 5);
 
     if (!title || !description || !hashtags.length) {
       return res.status(502).json({
@@ -272,19 +256,17 @@ export default async function handler(req, res) {
       thumbnailHook: String(data.thumbnailHook || title)
         .trim()
         .slice(0, 40),
-      model: usedModel,
+      model,
       provider: "groq"
     });
 
   } catch (error) {
-    console.error("Groq generate metadata error:", error);
+    console.error("Groq metadata error:", error);
 
-    const status = [
-      400, 401, 403, 404, 408, 413, 422, 429,
-      500, 502, 503, 504
-    ].includes(error.status)
-      ? (error.status >= 500 ? 503 : error.status)
-      : 503;
+    const status =
+      [400, 401, 403, 404, 408, 413, 422, 429].includes(error.status)
+        ? error.status
+        : 503;
 
     return res.status(status).json({
       error: error.message || "Groq metadata generation failed."
