@@ -31,7 +31,9 @@ import {
   ExternalLink,
   Copy,
   FileText,
-  Lock
+  Lock,
+  Users,
+  Gift
 } from 'lucide-react';
 
 const DEFAULT_FIREBASE_URL = 'https://shortspilot-live-default-rtdb.firebaseio.com';
@@ -1577,6 +1579,19 @@ const DesktopSidebar = React.memo(
 
           <button
             type="button"
+            onClick={() => onSelectTab('referrals')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all ${
+              activeTab === 'referrals'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                : 'text-emerald-300 hover:bg-emerald-500/10'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Refer &amp; Earn</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectTab('analytics')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all ${
               activeTab === 'analytics'
@@ -1919,6 +1934,20 @@ export default function App() {
       String(googleUser?.email || '').trim().toLowerCase() === OWNER_ADMIN_EMAIL.toLowerCase()
   );
   const activeAccountEmail = getActiveAccountKey(googleUser);
+  const [referralCopied, setReferralCopied] = useState(false);
+  const referralSeed = String(googleUser?.sub || googleUser?.id || googleUser?.email || 'guest').toLowerCase();
+  const referralHash = Array.from(referralSeed).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7);
+  const referralCode = `SP${referralHash.toString(36).toUpperCase()}`;
+  const referralLink = `https://www.shortspilot.in/?ref=${referralCode}`;
+  const handleCopyReferralLink = async () => {
+    try {
+      await navigator.clipboard.writeText(referralLink);
+      setReferralCopied(true);
+      window.setTimeout(() => setReferralCopied(false), 2200);
+    } catch {
+      window.prompt('Copy your ShortsPilot referral link:', referralLink);
+    }
+  };
   const pendingActionRef = useRef(null);
 
   const openGoogleGuidePopup = useCallback((actionFn = null, optionLabel = 'Google Login') => {
@@ -2067,7 +2096,6 @@ export default function App() {
   const [adminActiveSection, setAdminActiveSection] = useState('overview');
   const [couponDraft, setCouponDraft] = useState({ code: '', discountType: 'percent', discountValue: '', planIds: 'all', expiresAt: '', maxUses: '', firstPurchaseOnly: true, active: true });
   const [couponEditorMessage, setCouponEditorMessage] = useState('');
-  const [editingCouponId, setEditingCouponId] = useState(null);
   const [proTargetEmail, setProTargetEmail] = useState('');
   const [proActionStatus, setProActionStatus] = useState('');
   const [isSavingAdminConfig, setIsSavingAdminConfig] = useState(false);
@@ -3179,6 +3207,24 @@ const loggedTxn = {
                 </div>
               </div>
 
+              <section className="p-4 lg:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-[#111b2c] to-purple-950/80 border border-emerald-400/40 shadow-lg space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/30 flex items-center justify-center"><Gift className="w-5 h-5 text-emerald-300" /></div>
+                    <div><h2 className="text-sm lg:text-base font-extrabold text-white">Refer &amp; Earn</h2><p className="text-[11px] text-slate-300">Invite friends to ShortsPilot</p></div>
+                  </div>
+                  <button type="button" onClick={() => setActiveTab('referrals')} className="text-xs font-extrabold text-emerald-300 hover:underline">View rewards →</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹99 plan</div><b className="text-emerald-300 text-sm">You get 7 days free</b></div>
+                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹1,499 plan</div><b className="text-emerald-300 text-sm">You get 2 months free</b></div>
+                </div>
+                <button type="button" onClick={handleCopyReferralLink} className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] text-xs font-black flex items-center justify-center gap-2 hover:brightness-110 transition">
+                  <Copy className="w-4 h-4" /> {referralCopied ? 'Referral link copied!' : 'Copy My Referral Link'}
+                </button>
+                <p className="text-[10px] text-slate-400">Your referral code: <b className="text-emerald-200">{referralCode}</b></p>
+              </section>
+
               {globalConfig?.adsEnabled && (
                 <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#1d1236] via-[#131a2e] to-[#241129] border border-amber-400/45 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-lg">
                   <div className="space-y-0.5 min-w-0">
@@ -3725,6 +3771,20 @@ const loggedTxn = {
                 </button>
               </footer>
             </>
+          )}
+
+          {activeTab === 'referrals' && (
+            <div className="max-w-3xl mx-auto space-y-4 pt-2">
+              <div className="rounded-3xl border border-emerald-400/40 bg-gradient-to-br from-emerald-950/70 via-[#120d24] to-purple-950/70 p-5 lg:p-7 space-y-4">
+                <div className="flex items-center gap-3"><div className="w-12 h-12 rounded-2xl bg-emerald-400/15 flex items-center justify-center"><Gift className="w-6 h-6 text-emerald-300" /></div><div><h1 className="text-xl lg:text-2xl font-black text-white">Refer &amp; Earn</h1><p className="text-xs text-slate-300">Share ShortsPilot with friends and earn free subscription time.</p></div></div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="p-4 rounded-2xl bg-black/25 border border-emerald-300/25"><p className="text-xs text-slate-300">When your friend buys the ₹99 plan</p><p className="text-2xl font-black text-emerald-300 mt-1">7 days free</p></div>
+                  <div className="p-4 rounded-2xl bg-black/25 border border-emerald-300/25"><p className="text-xs text-slate-300">When your friend buys the ₹1,499 plan</p><p className="text-2xl font-black text-emerald-300 mt-1">2 months free</p></div>
+                </div>
+                <div className="p-3 rounded-xl bg-black/25 border border-white/10 space-y-2"><p className="text-xs text-slate-300 font-bold">Your personal referral code</p><p className="text-lg font-black tracking-wider text-white">{referralCode}</p><p className="text-[11px] text-slate-400 break-all">{referralLink}</p><button type="button" onClick={handleCopyReferralLink} className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] font-black text-sm flex items-center justify-center gap-2"><Copy className="w-4 h-4" />{referralCopied ? 'Copied!' : 'Copy Referral Link'}</button></div>
+                <div className="text-[11px] leading-5 text-slate-400">Rewards are intended to be credited after a referred friend completes an eligible successful payment and the referral is verified. Referral tracking and automatic reward crediting require the payment/backend integration to be enabled.</div>
+              </div>
+            </div>
           )}
 
           {activeTab === 'analytics' && isGoogleConnected && (
@@ -4929,20 +4989,18 @@ const loggedTxn = {
                       if (!code || !/^[A-Z0-9_-]{3,32}$/.test(code)) { setCouponEditorMessage('Enter a coupon code with 3–32 letters, numbers, _ or -.'); return; }
                       if (!Number.isFinite(value) || value <= 0 || (couponDraft.discountType === 'percent' && value > 100)) { setCouponEditorMessage('Enter a valid discount value (percentage must be 1–100).'); return; }
                       const coupons = Array.isArray(globalConfig.coupons) ? globalConfig.coupons : [];
-                      if (coupons.some((c) => c.code === code && c.id !== editingCouponId)) { setCouponEditorMessage('That coupon code already exists.'); return; }
-                      const existing = coupons.find((c) => c.id === editingCouponId);
-                      const record = { ...(existing || {}), id: editingCouponId || `coupon_${Date.now()}`, code, discountType: couponDraft.discountType, discountValue: value, planIds: couponDraft.planIds.trim() || 'all', expiresAt: couponDraft.expiresAt || null, maxUses: couponDraft.maxUses ? Math.max(1, Number(couponDraft.maxUses)) : null, firstPurchaseOnly: couponDraft.firstPurchaseOnly, active: couponDraft.active, usedCount: existing?.usedCount || 0, createdAt: existing?.createdAt || Date.now() };
-                      setGlobalConfig((prev) => ({ ...prev, coupons: editingCouponId ? (prev.coupons || []).map((c) => c.id === editingCouponId ? record : c) : [...(Array.isArray(prev.coupons) ? prev.coupons : []), record] }));
+                      if (coupons.some((c) => c.code === code)) { setCouponEditorMessage('That coupon code already exists. Edit or remove it first.'); return; }
+                      const record = { id: `coupon_${Date.now()}`, code, discountType: couponDraft.discountType, discountValue: value, planIds: couponDraft.planIds.trim() || 'all', expiresAt: couponDraft.expiresAt || null, maxUses: couponDraft.maxUses ? Math.max(1, Number(couponDraft.maxUses)) : null, firstPurchaseOnly: couponDraft.firstPurchaseOnly, active: couponDraft.active, usedCount: 0, createdAt: Date.now() };
+                      setGlobalConfig((prev) => ({ ...prev, coupons: [...(Array.isArray(prev.coupons) ? prev.coupons : []), record] }));
                       setCouponDraft({ code: '', discountType: 'percent', discountValue: '', planIds: 'all', expiresAt: '', maxUses: '', firstPurchaseOnly: true, active: true });
-                      setEditingCouponId(null);
-                      setCouponEditorMessage(`${code} ${existing ? 'updated' : 'added'}. Click Save All Full Control Settings to sync it.`);
-                    }} className="px-4 py-2.5 rounded-xl bg-fuchsia-600 text-white font-bold">{editingCouponId ? 'Save Coupon Changes' : 'Add Coupon'}</button>
+                      setCouponEditorMessage(`${code} added. Click Save All Full Control Settings to sync it.`);
+                    }} className="px-4 py-2.5 rounded-xl bg-fuchsia-600 text-white font-bold">Add Coupon</button>
                     {couponEditorMessage && <p className="text-cyan-300">{couponEditorMessage}</p>}
                     <div className="space-y-2">
                       {(globalConfig.coupons || []).length === 0 ? <p className="text-slate-500">No coupons created yet.</p> : (globalConfig.coupons || []).map((coupon) => (
                         <div key={coupon.id || coupon.code} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#080611] border border-slate-800">
                           <div><b className="text-white text-sm">{coupon.code}</b><div className="text-slate-400">{coupon.discountType === 'percent' ? `${coupon.discountValue}% off` : `₹${coupon.discountValue} off`} · {coupon.planIds || 'all plans'} · Uses: {coupon.usedCount || 0}{coupon.maxUses ? `/${coupon.maxUses}` : '/∞'}</div><div className="text-[10px] text-slate-500">{coupon.expiresAt ? `Expires ${coupon.expiresAt}` : 'No expiry'} · {coupon.firstPurchaseOnly ? 'First purchase only' : 'All customers'}</div></div>
-                          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { setCouponDraft({ code: coupon.code || '', discountType: coupon.discountType || 'percent', discountValue: String(coupon.discountValue ?? ''), planIds: coupon.planIds || 'all', expiresAt: coupon.expiresAt || '', maxUses: coupon.maxUses ? String(coupon.maxUses) : '', firstPurchaseOnly: coupon.firstPurchaseOnly !== false, active: coupon.active !== false }); setEditingCouponId(coupon.id); setCouponEditorMessage(`Editing ${coupon.code}. Update the fields above and save.`); }} className="px-3 py-1.5 rounded-lg bg-cyan-700 text-white font-bold">Edit</button><button type="button" onClick={() => setGlobalConfig((prev) => ({ ...prev, coupons: (prev.coupons || []).map((c) => c.id === coupon.id ? { ...c, active: !c.active } : c) }))} className={`px-3 py-1.5 rounded-lg font-bold ${coupon.active ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-200'}`}>{coupon.active ? 'Active' : 'Inactive'}</button><button type="button" onClick={() => setGlobalConfig((prev) => ({ ...prev, coupons: (prev.coupons || []).filter((c) => c.id !== coupon.id) }))} className="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-bold">Delete</button></div>
+                          <div className="flex gap-2"><button type="button" onClick={() => setGlobalConfig((prev) => ({ ...prev, coupons: (prev.coupons || []).map((c) => c.id === coupon.id ? { ...c, active: !c.active } : c) }))} className={`px-3 py-1.5 rounded-lg font-bold ${coupon.active ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-200'}`}>{coupon.active ? 'Active' : 'Inactive'}</button><button type="button" onClick={() => setGlobalConfig((prev) => ({ ...prev, coupons: (prev.coupons || []).filter((c) => c.id !== coupon.id) }))} className="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-bold">Delete</button></div>
                         </div>
                       ))}
                     </div>
