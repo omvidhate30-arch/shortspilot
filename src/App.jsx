@@ -2552,14 +2552,13 @@ export default function App() {
     }
   }, [applyConnectedGoogleProfile]);
 
+  // Public startup fetch: only the small site configuration is needed to render
+  // the normal dashboard. Large admin-only collections are loaded on demand.
   const fetchFirebaseData = useCallback(async () => {
     if (!dbBase) return;
     try {
-      const [cfgRes, txnRes, usersRes] = await Promise.all([
-        fetch(`${dbBase}/siteConfig.json`),
-        fetch(`${dbBase}/transactions.json`),
-        fetch(`${dbBase}/userPlans.json`)
-      ]);
+      const cfgRes = await fetch(`${dbBase}/siteConfig.json`);
+      if (!cfgRes.ok) return;
       const cfgData = await cfgRes.json();
       if (cfgData && typeof cfgData === 'object') {
         setGlobalConfig((prev) => ({
@@ -2575,25 +2574,44 @@ export default function App() {
             : prev.blockedEmails || []
         }));
       }
-      const [txnData, usersData] = await Promise.all([txnRes.json(), usersRes.json()]);
-      setRegisteredUsers(
-        usersData && typeof usersData === 'object'
-          ? Object.entries(usersData).map(([key, value]) => ({ key, ...(value || {}), email: value?.email || key }))
-          : []
-      );
-      setTransactions(
-        txnData && typeof txnData === 'object'
-          ? Object.entries(txnData)
-              .map(([k, v]) => ({ firebaseKey: k, ...v }))
-              .reverse()
-          : []
-      );
     } catch {}
   }, [dbBase]);
 
   useEffect(() => {
     fetchFirebaseData();
   }, [fetchFirebaseData]);
+
+  // Do not download the complete transactions and user-plan databases for
+  // every visitor. Fetch them only after the owner opens the unlocked console.
+  useEffect(() => {
+    if (!isOwnerAdmin || !isAdminOpen || !adminUnlocked || !dbBase) return;
+    let cancelled = false;
+    const loadAdminCollections = async () => {
+      try {
+        const [txnRes, usersRes] = await Promise.all([
+          fetch(`${dbBase}/transactions.json`),
+          fetch(`${dbBase}/userPlans.json`)
+        ]);
+        if (!txnRes.ok || !usersRes.ok) return;
+        const [txnData, usersData] = await Promise.all([txnRes.json(), usersRes.json()]);
+        if (cancelled) return;
+        setRegisteredUsers(
+          usersData && typeof usersData === 'object'
+            ? Object.entries(usersData).map(([key, value]) => ({ key, ...(value || {}), email: value?.email || key }))
+            : []
+        );
+        setTransactions(
+          txnData && typeof txnData === 'object'
+            ? Object.entries(txnData)
+                .map(([k, v]) => ({ firebaseKey: k, ...v }))
+                .reverse()
+            : []
+        );
+      } catch {}
+    };
+    loadAdminCollections();
+    return () => { cancelled = true; };
+  }, [isOwnerAdmin, isAdminOpen, adminUnlocked, dbBase]);
 
   useEffect(() => {
     const email = String(googleUser?.email || '').trim().toLowerCase();
