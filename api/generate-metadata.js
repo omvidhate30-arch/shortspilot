@@ -1,13 +1,25 @@
 
-// Vercel API: /api/generate-metadata
-// Groq Vision API for YouTube Shorts metadata
+// Vercel serverless endpoint: /api/generate-metadata
+// Groq Vision integration.
+// Required: GROQ_API_KEY
+// Optional: GROQ_VISION_MODEL, GROQ_FALLBACK_VISION_MODEL
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function retryDelay(response, attempt) {
+  const retryAfter = Number(response?.headers?.get("retry-after"));
+
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter * 1000, 15000);
+  }
+
+  return Math.min(1000 * (2 ** (attempt - 1)), 8000);
+}
 
 async function callGroq({ apiKey, model, messages }) {
   let lastError = "Groq request failed.";
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     let response;
 
     try {
@@ -29,8 +41,12 @@ async function callGroq({ apiKey, model, messages }) {
         }
       );
     } catch (error) {
-      lastError = error.message || "Could not connect to Groq.";
-      if (attempt < 3) await sleep(1000 * (2 ** (attempt - 1)));
+      lastError = error?.message || "Could not connect to Groq.";
+
+      if (attempt < 3) {
+        await sleep(1000 * (2 ** (attempt - 1)));
+      }
+
       continue;
     }
 
@@ -38,15 +54,22 @@ async function callGroq({ apiKey, model, messages }) {
 
     if (response.ok) return data;
 
-    lastError = data?.error?.message || `Groq API error (${response.status})`;
+    lastError =
+      data?.error?.message || `Groq API error (${response.status})`;
 
-    if (![408, 429, 500, 502, 503, 504].includes(response.status)) {
+    const retryable = [408, 429, 500, 502, 503, 504].includes(
+      response.status
+    );
+
+    if (!retryable) {
       const error = new Error(lastError);
       error.status = response.status;
       throw error;
     }
 
-    if (attempt < 3) await sleep(1000 * (2 ** (attempt - 1)));
+    if (attempt < 3) {
+      await sleep(retryDelay(response, attempt));
+    }
   }
 
   const error = new Error(lastError);
@@ -67,74 +90,52 @@ function parseFrameData(value) {
         ? "image/jpeg"
         : match[1].toLowerCase();
 
-    return { mimeType, data: match[2] };
+    return {
+      mimeType,
+      data: match[2]
+    };
   }
 
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
-    throw new Error("Invalid base64 image data.");
+    throw new Error("A sampled frame is not valid base64 image data.");
   }
 
-  return { mimeType: "image/jpeg", data: raw };
+  return {
+    mimeType: "image/jpeg",
+    data: raw
+  };
 }
 
 function buildMessages(frames, duration) {
   const content = [
     {
       type: "text",
-      text: `
-You are an expert YouTube Shorts content analyst and SEO writer.
-
-Analyze all supplied video frames together.
-
-Video duration: ${Number(duration) || "unknown"} seconds.
-
-FIRST identify:
-- The actual subject of the video.
-- What is happening.
-- The setting and visible objects.
-- The most interesting or surprising moment.
-- The mood or purpose of the video.
-
-TITLE:
-- Write one engaging, natural title under 70 characters.
-- Make it specific to the actual video.
-- Use curiosity without misleading viewers.
-- Never mention frame count, video duration, or editing speed.
-- Avoid generic titles like "Amazing Viral Video" or "Must Watch".
-
-DESCRIPTION:
-- Write 1-2 natural sentences.
-- Describe what actually happens in the video.
-- Do not invent people, locations, events, or facts.
-- Avoid repetitive filler and keyword stuffing.
-
-HASHTAGS:
-- Return 3-5 relevant hashtags.
-- Include #Shorts once.
-- Choose hashtags based on the actual video subject.
-- Do not automatically use #Viral or #Trending.
-
-THUMBNAIL HOOK:
-- Return 2-5 short, interesting words.
-- Must match the visible content.
-
-IMPORTANT:
-Every video's metadata must be different when its content is different.
-Do not use generic templates.
-Do not describe technical video properties as the video topic.
-
-Return valid JSON only:
-{
-  "title": "Specific video title",
-  "description": "Natural content-specific description",
-  "hashtags": ["#Shorts", "#RelevantTopic"],
-  "thumbnailHook": "Short hook"
-}
-`
+      text:
+        `Analyze these sampled frames from a ${Number(duration) || "unknown"} second video.\n\n` +
+        `Generate accurate YouTube Shorts metadata based only on visible content.\n` +
+        `Identify the actual subject, action, setting and most interesting moment.\n\n` +
+        `TITLE RULES:\n` +
+        `- Write an engaging, natural title under 70 characters.\n` +
+        `- Make it specific to the actual video.\n` +
+        `- Do not invent facts or use misleading clickbait.\n` +
+        `- Never mention frame count, duration or editing speed.\n\n` +
+        `DESCRIPTION RULES:\n` +
+        `- Write 1-2 natural sentences about the visible content.\n` +
+        `- Avoid generic filler and keyword stuffing.\n` +
+        `- Do not invent names, locations or events.\n\n` +
+        `HASHTAG RULES:\n` +
+        `- Return 3-5 relevant hashtags.\n` +
+        `- Include #Shorts once.\n` +
+        `- Avoid automatically repeating #Viral and #Trending.\n\n` +
+        `THUMBNAIL HOOK:\n` +
+        `- Write 2-5 short words matching the video.\n\n` +
+        `Return valid JSON only:\n` +
+        `{"title":"Specific title","description":"Natural description","hashtags":["#Shorts","#RelevantTag"],"thumbnailHook":"Short hook"}`
     }
   ];
 
-  for (const frame of frames.slice(0, 12)) {
+  // IMPORTANT: Qwen Vision supports a maximum of 3 images per request.
+  for (const frame of frames.slice(0, 3)) {
     if (!frame?.data) continue;
 
     const image = parseFrameData(frame.data);
@@ -152,12 +153,18 @@ Return valid JSON only:
     });
   }
 
-  return [{ role: "user", content }];
+  return [
+    {
+      role: "user",
+      content
+    }
+  ];
 }
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
+
     return res.status(405).json({
       error: "Method not allowed"
     });
@@ -165,8 +172,11 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GROQ_API_KEY;
 
-  const model =
+  const primaryModel =
     process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+
+  const fallbackModel =
+    process.env.GROQ_FALLBACK_VISION_MODEL || "";
 
   if (!apiKey) {
     return res.status(500).json({
@@ -191,15 +201,40 @@ export default async function handler(req, res) {
 
     if (imageCount < 2) {
       return res.status(400).json({
-        error: "At least two valid video frames are required."
+        error: "At least two valid video frame images are required."
       });
     }
 
-    const result = await callGroq({
-      apiKey,
-      model,
-      messages
-    });
+    let result;
+    let usedModel = primaryModel;
+
+    try {
+      result = await callGroq({
+        apiKey,
+        model: primaryModel,
+        messages
+      });
+    } catch (primaryError) {
+      const temporary = [
+        408, 429, 500, 502, 503, 504
+      ].includes(primaryError.status);
+
+      if (
+        !fallbackModel ||
+        fallbackModel === primaryModel ||
+        !temporary
+      ) {
+        throw primaryError;
+      }
+
+      result = await callGroq({
+        apiKey,
+        model: fallbackModel,
+        messages
+      });
+
+      usedModel = fallbackModel;
+    }
 
     const output =
       result?.choices?.[0]?.message?.content?.trim();
@@ -225,7 +260,10 @@ export default async function handler(req, res) {
     }
 
     const title = String(data.title || "").trim();
-    const description = String(data.description || "").trim();
+
+    const description = String(
+      data.description || ""
+    ).trim();
 
     const hashtags = [
       ...new Set(
@@ -236,7 +274,9 @@ export default async function handler(req, res) {
               .replace(/[^\p{L}\p{N}_#]/gu, "");
 
             return clean
-              ? (clean.startsWith("#") ? clean : `#${clean}`)
+              ? clean.startsWith("#")
+                ? clean
+                : `#${clean}`
               : "";
           })
           .filter((tag) => tag.length > 1)
@@ -253,23 +293,26 @@ export default async function handler(req, res) {
       title: title.slice(0, 95),
       description: description.slice(0, 1800),
       hashtags,
-      thumbnailHook: String(data.thumbnailHook || title)
-        .trim()
-        .slice(0, 40),
-      model,
+      thumbnailHook: String(
+        data.thumbnailHook || title
+      ).trim().slice(0, 40),
+      model: usedModel,
       provider: "groq"
     });
 
   } catch (error) {
-    console.error("Groq metadata error:", error);
+    console.error("Groq generate metadata error:", error);
 
-    const status =
-      [400, 401, 403, 404, 408, 413, 422, 429].includes(error.status)
-        ? error.status
-        : 503;
+    const status = [
+      400, 401, 403, 404, 408, 413, 422, 429,
+      500, 502, 503, 504
+    ].includes(error.status)
+      ? (error.status >= 500 ? 503 : error.status)
+      : 503;
 
     return res.status(status).json({
-      error: error.message || "Groq metadata generation failed."
+      error:
+        error.message || "Groq metadata generation failed."
     });
   }
 }
