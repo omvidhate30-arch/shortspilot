@@ -62,6 +62,34 @@ const getNextSlotLabel = (index = 0) => {
   return `${slot.label} (Slot ${safeIdx + 1}/4)`;
 };
 
+// Assign the nearest future daily slot, skipping slots already reserved by queued Shorts.
+const getNextAvailableSchedule = (reservedTimestamps = [], fromDate = new Date()) => {
+  const reserved = new Set(
+    reservedTimestamps.map((value) => new Date(value).getTime()).filter(Number.isFinite)
+  );
+  const nowMs = fromDate.getTime();
+
+  for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
+    const day = new Date(fromDate);
+    day.setDate(day.getDate() + dayOffset);
+    for (let slotIndex = 0; slotIndex < DAILY_AUTO_SLOTS.length; slotIndex++) {
+      const slot = DAILY_AUTO_SLOTS[slotIndex];
+      const candidate = new Date(day);
+      candidate.setHours(slot.hour, slot.minute, 0, 0);
+      const timestamp = candidate.getTime();
+      if (timestamp <= nowMs || reserved.has(timestamp)) continue;
+      const dateLabel = candidate.toLocaleDateString(undefined, {
+        day: '2-digit', month: 'short', year: 'numeric'
+      });
+      return {
+        scheduledAt: candidate.toISOString(),
+        slotLabel: `${slot.label} • ${dateLabel} (Slot ${slotIndex + 1}/4)`
+      };
+    }
+  }
+  throw new Error('Could not find an available upload slot in the next 365 days.');
+};
+
 const SHORTSPILOT_400_URLS = Array.from({ length: 400 }, (_, idx) => {
   const num = idx + 1;
   if (num <= 100) {
@@ -2390,26 +2418,24 @@ export default function App() {
     if (manualPostMode || !isGoogleConnected || globalConfig?.globalEmergencyStop || globalConfig?.autoScheduleEnabled === false || globalConfig?.ytAutoUploadActive === false) return;
 
     const tickSlots = async () => {
-      const now = new Date();
-      const hh = now.getHours();
-      const mm = now.getMinutes();
-      const matchedSlot = DAILY_AUTO_SLOTS.find((s) => s.hour === hh && s.minute === mm);
-      if (!matchedSlot) return;
+      const nowMs = Date.now();
+      const dueClip = videoQueue
+        .filter((clip) => {
+          if (clip.youtubeVideoId || !(clip.blob instanceof Blob) || clip.blob.size === 0) return false;
+          if (!clip.scheduledAt || new Date(clip.scheduledAt).getTime() > nowMs) return false;
+          if (String(clip.status || '').toLowerCase().includes('uploading')) return false;
+          return localStorage.getItem(`sp_auto_clip_run_${clip.id}`) !== 'done';
+        })
+        .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0];
 
-      const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}-${matchedSlot.hour}:${matchedSlot.minute}`;
-      const lastRunKey = localStorage.getItem('sp_last_auto_slot_run') || '';
-      if (lastRunKey === dayKey) return;
-
-      const pendingClip = videoQueue.find(
-        (c) => !c.youtubeVideoId && c.blob instanceof Blob && c.blob.size > 0
-      );
-      if (!pendingClip) return;
-
-      localStorage.setItem('sp_last_auto_slot_run', dayKey);
-      await handleRetryYouTubeUpload(pendingClip);
+      if (!dueClip) return;
+      // Mark before starting the network request so overlapping timer ticks cannot upload twice.
+      localStorage.setItem(`sp_auto_clip_run_${dueClip.id}`, 'done');
+      await handleRetryYouTubeUpload(dueClip);
     };
 
-    const timer = setInterval(tickSlots, 60000);
+    tickSlots();
+    const timer = setInterval(tickSlots, 15000);
     return () => clearInterval(timer);
   }, [
     manualPostMode,
@@ -2688,11 +2714,20 @@ export default function App() {
       return;
     }
     setLoginError('');
-    setAutoPublishStatus('Generating Thumbnail, Description & Auto-Posting Short...');
+    setAutoPublishStatus('Preparing Shorts and assigning the next available upload times...');
+
+    const reservedScheduleTimes = videoQueue
+      .filter((clip) => !clip.youtubeVideoId && clip.scheduledAt)
+      .map((clip) => clip.scheduledAt);
+    const batchSchedules = files.map(() => {
+      const nextSchedule = getNextAvailableSchedule(reservedScheduleTimes);
+      reservedScheduleTimes.push(nextSchedule.scheduledAt);
+      return nextSchedule;
+    });
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const slotLabel = getNextSlotLabel(videoQueue.length + i);
+      const { slotLabel, scheduledAt } = batchSchedules[i];
       const detectedTopic = detectTopicFromFile(file.name);
       const meta = await readVideoMetadata(file);
       let shortBlob;
@@ -2704,12 +2739,12 @@ export default function App() {
       }
       const durLabel = formatClockTime(Math.min(meta.duration, 180));
       const watermark = FIXED_BRAND_WATERMARK;
-      setAutoPublishStatus(`ShortsPilot AI Agent is analyzing video ${i + 1}/${files.length}...`);
+      setAutoPublishStatus(`Gemini AI is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
         videoMetadata = await requestGeminiMetadata(file);
       } catch (metadataError) {
-        setLoginError(`ShortsPilot AI Agent failed: ${metadataError.message}. Please try uploading again.`);
+        setLoginError(`Gemini analysis failed: ${metadataError.message}. Check GEMINI_API_KEY in Vercel, then upload again.`);
         continue;
       }
       const hookLabel = videoMetadata.thumbnailHook || videoMetadata.title;
@@ -2732,27 +2767,9 @@ export default function App() {
 
       let clipStatus = manualPostMode
         ? `Manual (SHORT) • ${slotLabel}`
-        : `Queued (SHORT) • ${slotLabel}`;
+        : `Scheduled (SHORT) • ${slotLabel}`;
       let youtubeVideoId = '';
       let uploadError = '';
-
-      if (!manualPostMode && !globalConfig?.globalEmergencyStop && globalConfig?.ytAutoUploadActive !== false) {
-        const ytRes = await uploadClipToYouTube({
-          ...aiMeta,
-          mediaFormat: 'short',
-          blob: shortBlob,
-          thumbnailBlob: thumb.blob
-        });
-
-        if (ytRes.uploaded && ytRes.videoId) {
-          youtubeVideoId = ytRes.videoId;
-          clipStatus = `Uploaded SHORT (${youtubeVideoId}) • ${slotLabel} ✅`;
-        } else {
-          uploadError = ytRes.error || 'Token missing';
-          clipStatus = `Not Uploaded (${slotLabel}): ${uploadError}`;
-          setLoginError(`YouTube upload failed: ${uploadError}`);
-        }
-      }
 
       const readyClip = {
         id: `${Date.now()}-${Math.random()}`,
@@ -2768,6 +2785,7 @@ export default function App() {
         thumbnailDataUrl: thumb.dataUrl,
         thumbnailBlob: thumb.blob,
         slotLabel,
+        scheduledAt: manualPostMode ? null : scheduledAt,
         youtubeVideoId,
         uploadError,
         status: clipStatus,
