@@ -325,7 +325,9 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
     }
     const sourceUrl = URL.createObjectURL(file);
     const video = document.createElement('video');
-    video.muted = false;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.volume = 0;
     video.playsInline = true;
     video.preload = 'auto';
     let recorder;
@@ -3285,55 +3287,6 @@ const loggedTxn = {
                       className="px-3.5 py-1.5 rounded-xl bg-[#4285F4] hover:bg-blue-500 text-white text-[11px] lg:text-xs font-extrabold cursor-pointer shrink-0 shadow-lg disabled:opacity-60"
                     >
                       {isLoggingIn ? 'Connecting...' : 'Connect Google'}
-                    </button>
-                  </div>
-                )}
-
-                {igData.connected ? (
-                  <div className="p-3.5 lg:p-4 rounded-2xl bg-gradient-to-r from-pink-600/20 via-purple-600/20 to-amber-500/15 border border-pink-400/50 flex items-center justify-between gap-3 shadow-lg">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-pink-500/20 border border-pink-400/40 flex items-center justify-center shrink-0">
-                        <Instagram className="w-5 h-5 text-pink-300" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs lg:text-sm font-extrabold text-white truncate flex items-center gap-1.5">
-                          <span>{igData.username}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[9.5px] font-extrabold">
-                            Connected ✅
-                          </span>
-                        </div>
-                        <div className="text-[10px] lg:text-xs text-pink-200/80 truncate">
-                          Token saved
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3.5 lg:p-4 rounded-2xl bg-gradient-to-r from-fuchsia-600/15 via-pink-600/15 to-amber-500/15 border border-pink-500/35 flex items-center justify-between gap-3 shadow-lg">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-pink-500/20 border border-pink-400/40 flex items-center justify-center shrink-0">
-                        <Instagram className="w-5 h-5 text-pink-300" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs lg:text-sm font-extrabold text-white truncate flex items-center gap-1.5">
-                          <span>Instagram</span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9.5px] font-extrabold">
-                            Pending ⏳
-                          </span>
-                        </div>
-                        <div className="text-[10px] lg:text-xs text-slate-400 truncate">
-                          Add token anytime with minimal setup
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        requireGoogleAuth(() => setIsIgModalOpen(true), 'Instagram Token Connect')
-                      }
-                      className="px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-[10.5px] font-extrabold cursor-pointer shrink-0"
-                    >
-                      Add Token
                     </button>
                   </div>
                 )}
