@@ -3156,7 +3156,7 @@ const loggedTxn = {
                         Shorts Engine Active
                       </div>
                       <div className="text-[10px] lg:text-xs text-slate-200">
-                        4 Daily Slots • 9:16 Thumb • shortspilot.in
+                        4 Daily Slots • Auto Shorts • shortspilot.in
                       </div>
                     </div>
                   </div>
