@@ -287,7 +287,7 @@ const readVideoMetadataStrict = (file) =>
 
 // Convert an input video into a real 9:16 vertical clip before YouTube upload.
 // Uses center-crop (720x1280) and keeps the source audio when the browser supports captureStream.
-const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
+const createVerticalShortBlob = (file, startSec = 0, endSec = null, isPro = false) =>
   new Promise(async (resolve, reject) => {
     if (!(file instanceof Blob)) return reject(new Error('Video file missing'));
     if (typeof MediaRecorder === 'undefined') {
@@ -378,8 +378,7 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           const sx = Math.max(0, (sw - cropW) / 2);
           const sy = Math.max(0, (sh - cropH) / 2);
           ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, 720, 1280);
-          // Burn a small, moving ShortsPilot watermark into every exported frame.
-          // Its position drifts around the frame so it is less easy to cover with a fixed crop.
+          // Free users keep the existing moving watermark. Pro users get a small fixed corner watermark.
           ctx.save();
           const watermarkText = 'ShortsPilot';
           ctx.font = 'bold 16px Arial, sans-serif';
@@ -392,8 +391,8 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           const travelX = Math.max(0, 720 - watermarkWidth - 24);
           const travelY = Math.max(0, 1280 - watermarkHeight - 24);
           const phase = (Number(video.currentTime) || 0) * 0.42;
-          const watermarkX = 12 + (travelX / 2) * (1 + Math.sin(phase));
-          const watermarkY = 12 + (travelY / 2) * (1 + Math.sin(phase * 0.73 + 1.2));
+          const watermarkX = isPro ? 720 - watermarkWidth - 18 : 12 + (travelX / 2) * (1 + Math.sin(phase));
+          const watermarkY = isPro ? 1280 - watermarkHeight - 24 : 12 + (travelY / 2) * (1 + Math.sin(phase * 0.73 + 1.2));
           ctx.globalAlpha = 0.78;
           ctx.fillStyle = 'rgba(0,0,0,0.58)';
           ctx.fillRect(watermarkX, watermarkY, watermarkWidth, watermarkHeight);
@@ -2236,7 +2235,7 @@ export default function App() {
         }
         const ratio = media.width / media.height;
         if (Math.abs(ratio - 9 / 16) > 0.025) {
-          fileBlob = await createVerticalShortBlob(fileBlob, 0, media.duration);
+          fileBlob = await createVerticalShortBlob(fileBlob, 0, media.duration, tier === 'pro');
           media = await readVideoMetadataStrict(fileBlob);
         }
         const finalRatio = media.width / media.height;
@@ -2725,7 +2724,7 @@ export default function App() {
       const meta = await readVideoMetadata(file);
       let shortBlob;
       try {
-        shortBlob = await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180));
+        shortBlob = await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180), tier === 'pro');
       } catch (conversionError) {
         setLoginError(`Video conversion failed: ${conversionError?.message || 'Unknown error'}`);
         continue;
@@ -2874,7 +2873,7 @@ export default function App() {
           durLabel,
           highlight.thumbnailHook || defaultHook
         );
-        const segmentBlob = await createVerticalShortBlob(file, startSec, endSec);
+        const segmentBlob = await createVerticalShortBlob(file, startSec, endSec, tier === 'pro');
         setAutoPublishStatus(`Gemini is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
         const segmentMetadata = await requestGeminiMetadata(segmentBlob);
         const aiMeta = {
