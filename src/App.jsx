@@ -325,21 +325,14 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
     }
     const sourceUrl = URL.createObjectURL(file);
     const video = document.createElement('video');
-    // Keep conversion audio out of the user's speakers while preserving it in the exported clip.
     video.muted = false;
     video.playsInline = true;
     video.preload = 'auto';
     let recorder;
     let rafId;
-    let audioContext;
-    let mediaElementSource;
-    let silentMonitorGain;
-    let captureGain;
-    let audioDestination;
     let finished = false;
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
-      try { audioContext?.close(); } catch {}
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -380,35 +373,11 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           });
         }
         const canvasStream = canvas.captureStream(30);
-        const combinedStream = canvasStream;
-        // Route source audio to the recorder at full volume and to speakers at zero volume.
-        // This prevents the song from playing aloud during upload/conversion without stripping it from the clip.
-        const captureStreamFn = video.captureStream || video.mozCaptureStream;
-        if (typeof captureStreamFn === 'function' && typeof window.AudioContext !== 'undefined') {
-          try {
-            audioContext = new window.AudioContext();
-            await audioContext.resume();
-            mediaElementSource = audioContext.createMediaElementSource(video);
-            silentMonitorGain = audioContext.createGain();
-            silentMonitorGain.gain.value = 0;
-            captureGain = audioContext.createGain();
-            captureGain.gain.value = 1;
-            audioDestination = audioContext.createMediaStreamDestination();
-            mediaElementSource.connect(silentMonitorGain);
-            silentMonitorGain.connect(audioContext.destination);
-            mediaElementSource.connect(captureGain);
-            captureGain.connect(audioDestination);
-            audioDestination.stream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
-          } catch (audioRoutingError) {
-            console.warn('Silent audio routing unavailable; conversion will continue.', audioRoutingError);
-            try { audioContext?.close(); } catch {}
-            audioContext = null;
-            // Last-resort fallback: mute the conversion element to prevent unexpected playback.
-            video.muted = true;
-          }
-        } else {
-          // Safe fallback for browsers without Web Audio routing.
-          video.muted = true;
+        let combinedStream = canvasStream;
+        if (typeof video.captureStream === 'function') {
+          const sourceStream = video.captureStream();
+          sourceStream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
+          combinedStream = canvasStream;
         }
         const mimeType =
           ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) =>
@@ -636,7 +605,7 @@ const requestGeminiMetadata = async (file) => {
   }
 
   if (!payload.title || !payload.description || !Array.isArray(payload.hashtags)) {
-    throw new Error('AI returned incomplete metadata. Please try again.');
+    throw new Error('Gemini returned incomplete metadata. Please try again.');
   }
 
   const hashtags = [...new Set(
@@ -648,7 +617,7 @@ const requestGeminiMetadata = async (file) => {
   )].slice(0, 5);
 
   if (!hashtags.length) {
-    throw new Error('AI did not return any usable hashtags.');
+    throw new Error('Gemini did not return any usable hashtags.');
   }
 
   return {
@@ -1805,17 +1774,7 @@ const TopHeader = React.memo(
           >
             {isLoggingIn ? 'Connecting...' : 'Connect Google'}
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onGoogleLogout}
-            title="Disconnect Google"
-            className="px-2.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-extrabold flex items-center gap-1 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Logout</span>
-          </button>
-        )}
+        ) : null}
 
         <button
           type="button"
@@ -1966,7 +1925,6 @@ export default function App() {
   );
   const activeAccountEmail = getActiveAccountKey(googleUser);
   const [referralCopied, setReferralCopied] = useState(false);
-  const [isReferralModalOpen, setIsReferralModalOpen] = useState(false);
   const referralSeed = String(googleUser?.sub || googleUser?.id || googleUser?.email || 'guest').toLowerCase();
   const referralHash = Array.from(referralSeed).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7);
   const referralCode = `SP${referralHash.toString(36).toUpperCase()}`;
@@ -2026,6 +1984,7 @@ export default function App() {
           adTitleText:
             saved.adTitleText || 'Upgrade to Yearly VIP (₹3,999/yr) for Priority 4x Daily Shorts Slots',
           adCtaLabel: saved.adCtaLabel || 'Explore VIP',
+          adDescriptionText: saved.adDescriptionText || '',
           adClickUrl: saved.adClickUrl || 'https://www.shortspilot.in'
         };
       }
@@ -2055,6 +2014,7 @@ export default function App() {
       adTitleText:
         'Upgrade to Yearly VIP (₹3,999/yr) for Priority 4x Daily Shorts Slots',
       adCtaLabel: 'Explore VIP',
+      adDescriptionText: '',
       adClickUrl: 'https://www.shortspilot.in'
     };
   });
@@ -2067,8 +2027,6 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('home');
   const [tier, setTier] = useState('free');
-  const [isProExpiredModalOpen, setIsProExpiredModalOpen] = useState(false);
-  const [proExpiryAt, setProExpiryAt] = useState(null);
   const [videoQueue, setVideoQueue] = useState([]);
 
   const [clipSplitCount, setClipSplitCount] = useState(3);
@@ -2750,29 +2708,12 @@ export default function App() {
         const planData = await response.json();
         if (cancelled) return;
         const localRecord = readLocalRegistry()[email] || {};
-        const planRecord = planData && typeof planData === 'object' ? planData : localRecord;
-        const effectivePlan = planRecord?.tier || localRecord?.tier || 'free';
-        const expiryValue = planRecord?.expiresAt || planRecord?.subscriptionExpiresAt || planRecord?.expiryAt || localRecord?.expiresAt || null;
-        const expiryMs = expiryValue ? (typeof expiryValue === 'number' ? expiryValue : new Date(expiryValue).getTime()) : null;
-        const isExpired = String(effectivePlan).toLowerCase() === 'pro' && Number.isFinite(expiryMs) && expiryMs <= Date.now();
-        setProExpiryAt(Number.isFinite(expiryMs) ? expiryMs : null);
-        if (isExpired) {
-          setTier('free');
-          const dismissedKey = `sp_pro_expired_dismissed_${email}_${expiryMs}`;
-          if (localStorage.getItem(dismissedKey) !== '1') setIsProExpiredModalOpen(true);
-        } else {
-          setTier(String(effectivePlan).toLowerCase() === 'pro' ? 'pro' : 'free');
-          setIsProExpiredModalOpen(false);
-        }
+        const effectivePlan = planData?.tier || localRecord?.tier || 'free';
+        setTier(String(effectivePlan).toLowerCase() === 'pro' ? 'pro' : 'free');
       } catch {
         if (!cancelled) {
           const localRecord = readLocalRegistry()[email] || {};
-          const expiryValue = localRecord?.expiresAt || localRecord?.subscriptionExpiresAt || localRecord?.expiryAt || null;
-          const expiryMs = expiryValue ? (typeof expiryValue === 'number' ? expiryValue : new Date(expiryValue).getTime()) : null;
-          const isExpired = String(localRecord.tier || 'free').toLowerCase() === 'pro' && Number.isFinite(expiryMs) && expiryMs <= Date.now();
-          setProExpiryAt(Number.isFinite(expiryMs) ? expiryMs : null);
-          setTier(isExpired ? 'free' : (String(localRecord.tier || 'free').toLowerCase() === 'pro' ? 'pro' : 'free'));
-          if (isExpired) setIsProExpiredModalOpen(true);
+          setTier(String(localRecord.tier || 'free').toLowerCase() === 'pro' ? 'pro' : 'free');
         }
       }
     };
@@ -2847,12 +2788,12 @@ export default function App() {
       }
       const durLabel = formatClockTime(Math.min(meta.duration, 180));
       const watermark = FIXED_BRAND_WATERMARK;
-      setAutoPublishStatus(`Groq AI is analyzing video ${i + 1}/${files.length}...`);
+      setAutoPublishStatus(`Gemini AI is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
         videoMetadata = await requestGeminiMetadata(file);
       } catch (metadataError) {
-        setLoginError(`AI metadata generation failed: ${metadataError.message}. Check GROQ_API_KEY and GROQ_VISION_MODEL in Vercel, then redeploy.`);
+        setLoginError(`Gemini analysis failed: ${metadataError.message}. Check GEMINI_API_KEY in Vercel, then upload again.`);
         continue;
       }
       const hookLabel = videoMetadata.thumbnailHook || videoMetadata.title;
@@ -2922,7 +2863,7 @@ export default function App() {
     setIsSplitterModalOpen(false);
     setLoginError('');
     const count = Math.max(1, Math.min(5, Number(clipSplitCount) || 3));
-    setAutoPublishStatus(`Groq AI is analyzing video highlights (${count} clips)...`);
+    setAutoPublishStatus(`Gemini AI is analyzing video highlights (${count} clips)...`);
 
     try {
       const detectedTopic = detectTopicFromFile(file.name);
@@ -3258,6 +3199,23 @@ const loggedTxn = {
                 </div>
               </div>
 
+              <section className="p-4 lg:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-[#111b2c] to-purple-950/80 border border-emerald-400/40 shadow-lg space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/30 flex items-center justify-center"><Gift className="w-5 h-5 text-emerald-300" /></div>
+                    <div><h2 className="text-sm lg:text-base font-extrabold text-white">Refer &amp; Earn</h2><p className="text-[11px] text-slate-300">Invite friends to ShortsPilot</p></div>
+                  </div>
+                  <button type="button" onClick={() => setActiveTab('referrals')} className="text-xs font-extrabold text-emerald-300 hover:underline">View rewards →</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹99 plan</div><b className="text-emerald-300 text-sm">You get 7 days free</b></div>
+                  <div className="rounded-xl bg-black/20 border border-white/10 p-3"><div className="text-slate-300">Friend buys ₹1,499 plan</div><b className="text-emerald-300 text-sm">You get 2 months free</b></div>
+                </div>
+                <button type="button" onClick={handleCopyReferralLink} className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] text-xs font-black flex items-center justify-center gap-2 hover:brightness-110 transition">
+                  <Copy className="w-4 h-4" /> {referralCopied ? 'Referral link copied!' : 'Copy My Referral Link'}
+                </button>
+                <p className="text-[10px] text-slate-400">Your referral code: <b className="text-emerald-200">{referralCode}</b></p>
+              </section>
 
               {globalConfig?.adsEnabled && (
                 <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#1d1236] via-[#131a2e] to-[#241129] border border-amber-400/45 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-lg">
@@ -3269,6 +3227,9 @@ const loggedTxn = {
                       {globalConfig.adTitleText ||
                         'Upgrade to Yearly VIP (₹3,999/yr) for Priority 4x Daily Shorts Slots'}
                     </div>
+                    {globalConfig.adDescriptionText && (
+                      <p className="text-[10px] text-slate-300">{globalConfig.adDescriptionText}</p>
+                    )}
                   </div>
                   <a
                     href={safeAdUrl}
@@ -3517,22 +3478,31 @@ const loggedTxn = {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
-                <button
-                  type="button"
-                  onClick={() => requireGoogleAuth(() => setIsReferralModalOpen(true), 'Refer & Earn')}
-                  className="w-full p-4 rounded-[24px] bg-gradient-to-r from-emerald-950/90 via-[#10252a] to-purple-950/90 border border-emerald-400/50 flex items-center justify-between gap-3 text-left shadow-lg hover:border-emerald-300 hover:brightness-110 transition-all cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-10 h-10 rounded-2xl bg-emerald-400/15 border border-emerald-300/40 flex items-center justify-center shrink-0">
-                      <Gift className="w-5 h-5 text-emerald-300" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-extrabold text-white">Refer &amp; Earn</span>
-                      <span className="block text-[10.5px] text-emerald-100">Invite friends • Get free subscription</span>
-                    </span>
-                  </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#04110f] text-[11px] font-extrabold shrink-0">Open</span>
-                </button>
+                <div className="p-4 rounded-[24px] bg-gradient-to-r from-[#0e1a2b] to-[#1a0c2e] border border-cyan-500/40 flex items-center justify-between shadow-lg">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
+                      <ImageIcon className="w-5 h-5 text-cyan-300" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-white">9:16 Auto Thumbnail</h3>
+                      <p className="text-[10.5px] text-slate-300">
+                        Active Hook:{' '}
+                        <span className="text-amber-300 font-bold">
+                          {selectedThumbConcept?.hookText}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requireGoogleAuth(() => setIsThumbnailModalOpen(true), '9:16 Thumbnail Preset')
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-[11px] font-extrabold cursor-pointer shadow-md"
+                  >
+                    Choose Style
+                  </button>
+                </div>
 
                 <div className="p-4 rounded-[24px] bg-[#110c22] border border-emerald-500/40 flex items-center justify-between gap-2">
                   <div>
@@ -4191,49 +4161,6 @@ const loggedTxn = {
         isLoggingIn={isLoggingIn}
         blockedOptionName={blockedOptionName}
       />
-
-      {isProExpiredModalOpen && isGoogleConnected && !isOwnerAdmin && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-labelledby="pro-expired-title" className="w-full max-w-md rounded-3xl bg-[#0b0818] border border-rose-400/45 p-6 space-y-4 shadow-2xl shadow-rose-950/40">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center"><Crown className="w-7 h-7 text-rose-300" /></div>
-            <div className="text-center space-y-2">
-              <h2 id="pro-expired-title" className="text-xl font-black text-white">Your PRO access has ended!</h2>
-              <p className="text-sm leading-6 text-slate-300">Your referral reward period is over. Continue using ShortsPilot.AI by choosing a plan or inviting more friends.</p>
-            </div>
-            {proExpiryAt && <p className="text-center text-[11px] text-slate-500">Access ended: {new Date(proExpiryAt).toLocaleString()}</p>}
-            <button type="button" onClick={() => { setIsProExpiredModalOpen(false); setIsPricingOpen(true); }} className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-[#1b1200] font-black text-sm flex items-center justify-center gap-2"><Crown className="w-4 h-4" /> Purchase Plan</button>
-            <button type="button" onClick={() => { setIsProExpiredModalOpen(false); setIsReferralModalOpen(true); }} className="w-full py-3 rounded-xl border border-emerald-400/40 bg-emerald-500/10 text-emerald-200 font-bold text-sm flex items-center justify-center gap-2"><Gift className="w-4 h-4" /> Refer More Friends</button>
-            <button type="button" onClick={() => { const email = String(googleUser?.email || '').trim().toLowerCase(); const dismissedKey = `sp_pro_expired_dismissed_${email}_${proExpiryAt || 'expired'}`; localStorage.setItem(dismissedKey, '1'); setIsProExpiredModalOpen(false); }} className="w-full py-1 text-xs text-slate-500 hover:text-slate-300">Close</button>
-          </div>
-        </div>
-      )}
-
-      {isReferralModalOpen && isGoogleConnected && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm" onClick={() => setIsReferralModalOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="referral-modal-title" onClick={(e) => e.stopPropagation()} className="relative w-full max-w-lg rounded-3xl bg-[#0b0818] border border-emerald-400/50 p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl shadow-emerald-950/40">
-            <button type="button" aria-label="Close referral popup" onClick={() => setIsReferralModalOpen(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
-            <div className="flex items-center gap-3 pr-8">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-400/15 border border-emerald-300/30 flex items-center justify-center"><Gift className="w-6 h-6 text-emerald-300" /></div>
-              <div><h2 id="referral-modal-title" className="text-xl font-black text-white">Refer &amp; Earn</h2><p className="text-xs text-slate-400">Invite friends to ShortsPilot and earn free time.</p></div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-400/30"><p className="text-[11px] text-slate-300">Friend buys ₹99 plan</p><p className="text-2xl font-black text-emerald-300 mt-1">7 days free</p></div>
-              <div className="p-4 rounded-2xl bg-purple-950/40 border border-purple-400/30"><p className="text-[11px] text-slate-300">Friend buys ₹1,499 plan</p><p className="text-2xl font-black text-purple-300 mt-1">2 months free</p></div>
-            </div>
-            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
-              <p className="text-xs font-bold text-slate-300">Your personal referral code</p>
-              <p className="text-xl font-black tracking-widest text-white">{referralCode}</p>
-              <p className="text-xs text-cyan-200 break-all">{referralLink}</p>
-              <button type="button" onClick={handleCopyReferralLink} className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] font-black text-sm flex items-center justify-center gap-2 hover:brightness-110"><Copy className="w-4 h-4" />{referralCopied ? 'Referral link copied!' : 'Copy My Referral Link'}</button>
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-sm font-extrabold text-white">How it works</h3>
-              <ol className="list-decimal pl-5 space-y-1 text-xs leading-5 text-slate-300"><li>Copy your personal referral link and share it with a friend.</li><li>Your friend signs up through your link and purchases an eligible plan.</li><li>After payment is successfully verified, your reward becomes eligible.</li></ol>
-            </div>
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[11px] leading-5 text-amber-100">No self-referrals or fake accounts. Rewards are granted only for eligible verified purchases. Referral payment verification and automatic subscription credit require the server-side referral/payment integration to be enabled.</div>
-          </div>
-        </div>
-      )}
 
       {isTermsOpen && isGoogleConnected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
@@ -5003,9 +4930,10 @@ const loggedTxn = {
                 {adminActiveSection === 'plans' && (
                   <div className="p-4 rounded-2xl bg-[#120d24] border border-cyan-500/30 space-y-2">
                     <div className="font-bold text-cyan-300">Plans & Pricing</div>
-                    <div className="grid md:grid-cols-2 gap-2">
+                    <div className="grid md:grid-cols-3 gap-2">
                       <label className="text-slate-400 space-y-1">Monthly plan price (₹)<input type="number" min="0" value={globalConfig.monthlyPrice || '99'} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, monthlyPrice: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
                       <label className="text-slate-400 space-y-1">Yearly plan price (₹)<input type="number" min="0" value={globalConfig.yearlyPrice || '3999'} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, yearlyPrice: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                      <label className="text-slate-400 space-y-1">Free plan clip limit<input type="number" min="0" step="1" value={globalConfig.freeLimit ?? 3} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, freeLimit: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
                     </div>
                     <div className="grid md:grid-cols-3 gap-2">
                       <div className="p-3 rounded-xl bg-[#080611] border border-slate-800"><div className="text-slate-400">Monthly plan</div><b className="text-xl text-white">₹{globalConfig.monthlyPrice || '99'}</b></div>
@@ -5246,6 +5174,14 @@ const loggedTxn = {
                       setGlobalConfig((prev) => ({ ...prev, adTitleText: e.target.value }))
                     }
                     placeholder="Ad Headline / Promo Message"
+                    className="w-full px-2.5 py-2 rounded-lg bg-[#06040c] border border-slate-700 text-white"
+                  />
+
+                  <textarea
+                    value={globalConfig.adDescriptionText || ''}
+                    onChange={(e) => setGlobalConfig((prev) => ({ ...prev, adDescriptionText: e.target.value }))}
+                    placeholder="Optional ad description / supporting message"
+                    rows={2}
                     className="w-full px-2.5 py-2 rounded-lg bg-[#06040c] border border-slate-700 text-white"
                   />
 
