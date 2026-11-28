@@ -325,14 +325,21 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
     }
     const sourceUrl = URL.createObjectURL(file);
     const video = document.createElement('video');
+    // Keep conversion audio out of the user's speakers while preserving it in the exported clip.
     video.muted = false;
     video.playsInline = true;
     video.preload = 'auto';
     let recorder;
     let rafId;
+    let audioContext;
+    let mediaElementSource;
+    let silentMonitorGain;
+    let captureGain;
+    let audioDestination;
     let finished = false;
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
+      try { audioContext?.close(); } catch {}
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -373,11 +380,35 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           });
         }
         const canvasStream = canvas.captureStream(30);
-        let combinedStream = canvasStream;
-        if (typeof video.captureStream === 'function') {
-          const sourceStream = video.captureStream();
-          sourceStream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
-          combinedStream = canvasStream;
+        const combinedStream = canvasStream;
+        // Route source audio to the recorder at full volume and to speakers at zero volume.
+        // This prevents the song from playing aloud during upload/conversion without stripping it from the clip.
+        const captureStreamFn = video.captureStream || video.mozCaptureStream;
+        if (typeof captureStreamFn === 'function' && typeof window.AudioContext !== 'undefined') {
+          try {
+            audioContext = new window.AudioContext();
+            await audioContext.resume();
+            mediaElementSource = audioContext.createMediaElementSource(video);
+            silentMonitorGain = audioContext.createGain();
+            silentMonitorGain.gain.value = 0;
+            captureGain = audioContext.createGain();
+            captureGain.gain.value = 1;
+            audioDestination = audioContext.createMediaStreamDestination();
+            mediaElementSource.connect(silentMonitorGain);
+            silentMonitorGain.connect(audioContext.destination);
+            mediaElementSource.connect(captureGain);
+            captureGain.connect(audioDestination);
+            audioDestination.stream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
+          } catch (audioRoutingError) {
+            console.warn('Silent audio routing unavailable; conversion will continue.', audioRoutingError);
+            try { audioContext?.close(); } catch {}
+            audioContext = null;
+            // Last-resort fallback: mute the conversion element to prevent unexpected playback.
+            video.muted = true;
+          }
+        } else {
+          // Safe fallback for browsers without Web Audio routing.
+          video.muted = true;
         }
         const mimeType =
           ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) =>
@@ -605,7 +636,7 @@ const requestGeminiMetadata = async (file) => {
   }
 
   if (!payload.title || !payload.description || !Array.isArray(payload.hashtags)) {
-    throw new Error('Gemini returned incomplete metadata. Please try again.');
+    throw new Error('AI returned incomplete metadata. Please try again.');
   }
 
   const hashtags = [...new Set(
@@ -617,7 +648,7 @@ const requestGeminiMetadata = async (file) => {
   )].slice(0, 5);
 
   if (!hashtags.length) {
-    throw new Error('Gemini did not return any usable hashtags.');
+    throw new Error('AI did not return any usable hashtags.');
   }
 
   return {
@@ -2816,12 +2847,12 @@ export default function App() {
       }
       const durLabel = formatClockTime(Math.min(meta.duration, 180));
       const watermark = FIXED_BRAND_WATERMARK;
-      setAutoPublishStatus(`Gemini AI is analyzing video ${i + 1}/${files.length}...`);
+      setAutoPublishStatus(`Groq AI is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
         videoMetadata = await requestGeminiMetadata(file);
       } catch (metadataError) {
-        setLoginError(`Gemini analysis failed: ${metadataError.message}. Check GEMINI_API_KEY in Vercel, then upload again.`);
+        setLoginError(`AI metadata generation failed: ${metadataError.message}. Check GROQ_API_KEY and GROQ_VISION_MODEL in Vercel, then redeploy.`);
         continue;
       }
       const hookLabel = videoMetadata.thumbnailHook || videoMetadata.title;
@@ -2891,7 +2922,7 @@ export default function App() {
     setIsSplitterModalOpen(false);
     setLoginError('');
     const count = Math.max(1, Math.min(5, Number(clipSplitCount) || 3));
-    setAutoPublishStatus(`Gemini AI is analyzing video highlights (${count} clips)...`);
+    setAutoPublishStatus(`Groq AI is analyzing video highlights (${count} clips)...`);
 
     try {
       const detectedTopic = detectTopicFromFile(file.name);
