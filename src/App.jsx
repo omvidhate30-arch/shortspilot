@@ -2065,6 +2065,9 @@ export default function App() {
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [adminActiveSection, setAdminActiveSection] = useState('overview');
+  const [couponDraft, setCouponDraft] = useState({ code: '', discountType: 'percent', discountValue: '', planIds: 'all', expiresAt: '', maxUses: '', firstPurchaseOnly: true, active: true });
+  const [couponEditorMessage, setCouponEditorMessage] = useState('');
+  const [editingCouponId, setEditingCouponId] = useState(null);
   const [proTargetEmail, setProTargetEmail] = useState('');
   const [proActionStatus, setProActionStatus] = useState('');
   const [isSavingAdminConfig, setIsSavingAdminConfig] = useState(false);
@@ -4761,25 +4764,27 @@ const loggedTxn = {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 xl:grid-cols-5 gap-2.5">
-                  {[
-                    { label: 'Queued / Saved Shorts', value: videoQueue.length, tint: 'text-fuchsia-300', icon: '▶' },
-                    { label: 'Transactions', value: transactions.length, tint: 'text-amber-300', icon: '₹' },
-                    { label: 'Blocked Accounts', value: (globalConfig.blockedEmails || []).length, tint: 'text-rose-300', icon: '⊘' },
-                    { label: 'Auto Upload', value: globalConfig.ytAutoUploadActive !== false ? 'ON' : 'OFF', tint: 'text-cyan-300', icon: '↥' },
-                    { label: 'Maintenance', value: globalConfig.maintenanceMode ? 'ON' : 'OFF', tint: 'text-violet-300', icon: '⚙' }
-                  ].map((metric) => (
-                    <div key={metric.label} className="rounded-2xl p-3 bg-[#120d24] border border-purple-500/25">
-                      <div className="flex justify-between text-slate-400"><span>{metric.label}</span><b className={metric.tint}>{metric.icon}</b></div>
-                      <div className={`text-xl font-black mt-1 ${metric.tint}`}>{metric.value}</div>
-                    </div>
-                  ))}
-                </div>
+                {adminActiveSection === 'overview' && (
+                  <div className="grid grid-cols-2 xl:grid-cols-5 gap-2.5">
+                    {[
+                      { label: 'Queued / Saved Shorts', value: videoQueue.length, tint: 'text-fuchsia-300', icon: '▶' },
+                      { label: 'Transactions', value: transactions.length, tint: 'text-amber-300', icon: '₹' },
+                      { label: 'Blocked Accounts', value: (globalConfig.blockedEmails || []).length, tint: 'text-rose-300', icon: '⊘' },
+                      { label: 'Auto Upload', value: globalConfig.ytAutoUploadActive !== false ? 'ON' : 'OFF', tint: 'text-cyan-300', icon: '↥' },
+                      { label: 'Maintenance', value: globalConfig.maintenanceMode ? 'ON' : 'OFF', tint: 'text-violet-300', icon: '⚙' }
+                    ].map((metric) => (
+                      <div key={metric.label} className="rounded-2xl p-3 bg-[#120d24] border border-purple-500/25">
+                        <div className="flex justify-between text-slate-400"><span>{metric.label}</span><b className={metric.tint}>{metric.icon}</b></div>
+                        <div className={`text-xl font-black mt-1 ${metric.tint}`}>{metric.value}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-10 gap-2">
                   {[
                     ['Overview', 'overview'], ['Users', 'users'], ['Plans & Pricing', 'plans'],
-                    ['Payments', 'payments'], ['Automation', 'automation'], ['Integrations', 'integrations'], ['Security', 'security'], ['Logs & Backup', 'logs']
+                    ['Payments', 'payments'], ['Automation', 'automation'], ['Coupons', 'coupons'], ['Referrals', 'referrals'], ['Integrations', 'integrations'], ['Security', 'security'], ['Logs & Backup', 'logs']
                   ].map(([label, key]) => (
                     <button key={key} type="button" onClick={() => setAdminActiveSection(key)}
                       className={`px-2 py-2.5 rounded-xl border font-bold transition-all ${adminActiveSection === key ? 'bg-purple-600/35 border-purple-400 text-white' : 'bg-[#100b1e] border-slate-800 text-slate-400 hover:text-white'}`}>
@@ -4870,6 +4875,10 @@ const loggedTxn = {
                 {adminActiveSection === 'plans' && (
                   <div className="p-4 rounded-2xl bg-[#120d24] border border-cyan-500/30 space-y-2">
                     <div className="font-bold text-cyan-300">Plans & Pricing</div>
+                    <div className="grid md:grid-cols-2 gap-2">
+                      <label className="text-slate-400 space-y-1">Monthly plan price (₹)<input type="number" min="0" value={globalConfig.monthlyPrice || '99'} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, monthlyPrice: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                      <label className="text-slate-400 space-y-1">Yearly plan price (₹)<input type="number" min="0" value={globalConfig.yearlyPrice || '3999'} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, yearlyPrice: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                    </div>
                     <div className="grid md:grid-cols-3 gap-2">
                       <div className="p-3 rounded-xl bg-[#080611] border border-slate-800"><div className="text-slate-400">Monthly plan</div><b className="text-xl text-white">₹{globalConfig.monthlyPrice || '99'}</b></div>
                       <div className="p-3 rounded-xl bg-[#080611] border border-slate-800"><div className="text-slate-400">Yearly plan</div><b className="text-xl text-white">₹{globalConfig.yearlyPrice || '3999'}</b></div>
@@ -4895,6 +4904,63 @@ const loggedTxn = {
                       <span className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-800">Upload: {globalConfig.ytAutoUploadActive !== false ? 'ON' : 'OFF'}</span>
                       <span className="px-3 py-2 rounded-lg bg-[#080611] border border-slate-800">Scheduler: {globalConfig.autoScheduleEnabled !== false ? 'ON' : 'OFF'}</span>
                     </div>
+                  </div>
+                )}
+
+                {adminActiveSection === 'coupons' && (
+                  <div className="p-4 rounded-2xl bg-[#120d24] border border-fuchsia-500/30 space-y-3">
+                    <div>
+                      <div className="font-bold text-fuchsia-300">Coupon Code Manager</div>
+                      <p className="text-slate-400 mt-1">Create your own discount codes here. No sample coupon codes are pre-created or active.</p>
+                    </div>
+                    <div className="grid md:grid-cols-2 gap-2">
+                      <label className="text-slate-400 space-y-1">Coupon code<input value={couponDraft.code} onChange={(e) => setCouponDraft((v) => ({ ...v, code: e.target.value.toUpperCase().replace(/\s/g, '') }))} placeholder="Enter your own code" className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white uppercase" /></label>
+                      <label className="text-slate-400 space-y-1">Discount type<select value={couponDraft.discountType} onChange={(e) => setCouponDraft((v) => ({ ...v, discountType: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white"><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount (₹)</option></select></label>
+                      <label className="text-slate-400 space-y-1">Discount value<input type="number" min="1" value={couponDraft.discountValue} onChange={(e) => setCouponDraft((v) => ({ ...v, discountValue: e.target.value }))} placeholder={couponDraft.discountType === 'percent' ? 'e.g. 20' : 'e.g. 100'} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                      <label className="text-slate-400 space-y-1">Applicable plan IDs<input value={couponDraft.planIds} onChange={(e) => setCouponDraft((v) => ({ ...v, planIds: e.target.value }))} placeholder="all or monthly_99,yearly_3999" className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                      <label className="text-slate-400 space-y-1">Expiry date<input type="date" value={couponDraft.expiresAt} onChange={(e) => setCouponDraft((v) => ({ ...v, expiresAt: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                      <label className="text-slate-400 space-y-1">Maximum uses (blank = unlimited)<input type="number" min="1" value={couponDraft.maxUses} onChange={(e) => setCouponDraft((v) => ({ ...v, maxUses: e.target.value }))} placeholder="Unlimited" className="w-full px-3 py-2 rounded-lg bg-[#080611] border border-slate-700 text-white" /></label>
+                    </div>
+                    <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" checked={couponDraft.firstPurchaseOnly} onChange={(e) => setCouponDraft((v) => ({ ...v, firstPurchaseOnly: e.target.checked }))} /> First purchase only</label>
+                    <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" checked={couponDraft.active} onChange={(e) => setCouponDraft((v) => ({ ...v, active: e.target.checked }))} /> Activate coupon immediately</label>
+                    <button type="button" onClick={() => {
+                      const code = couponDraft.code.trim().toUpperCase();
+                      const value = Number(couponDraft.discountValue);
+                      if (!code || !/^[A-Z0-9_-]{3,32}$/.test(code)) { setCouponEditorMessage('Enter a coupon code with 3–32 letters, numbers, _ or -.'); return; }
+                      if (!Number.isFinite(value) || value <= 0 || (couponDraft.discountType === 'percent' && value > 100)) { setCouponEditorMessage('Enter a valid discount value (percentage must be 1–100).'); return; }
+                      const coupons = Array.isArray(globalConfig.coupons) ? globalConfig.coupons : [];
+                      if (coupons.some((c) => c.code === code && c.id !== editingCouponId)) { setCouponEditorMessage('That coupon code already exists.'); return; }
+                      const existing = coupons.find((c) => c.id === editingCouponId);
+                      const record = { ...(existing || {}), id: editingCouponId || `coupon_${Date.now()}`, code, discountType: couponDraft.discountType, discountValue: value, planIds: couponDraft.planIds.trim() || 'all', expiresAt: couponDraft.expiresAt || null, maxUses: couponDraft.maxUses ? Math.max(1, Number(couponDraft.maxUses)) : null, firstPurchaseOnly: couponDraft.firstPurchaseOnly, active: couponDraft.active, usedCount: existing?.usedCount || 0, createdAt: existing?.createdAt || Date.now() };
+                      setGlobalConfig((prev) => ({ ...prev, coupons: editingCouponId ? (prev.coupons || []).map((c) => c.id === editingCouponId ? record : c) : [...(Array.isArray(prev.coupons) ? prev.coupons : []), record] }));
+                      setCouponDraft({ code: '', discountType: 'percent', discountValue: '', planIds: 'all', expiresAt: '', maxUses: '', firstPurchaseOnly: true, active: true });
+                      setEditingCouponId(null);
+                      setCouponEditorMessage(`${code} ${existing ? 'updated' : 'added'}. Click Save All Full Control Settings to sync it.`);
+                    }} className="px-4 py-2.5 rounded-xl bg-fuchsia-600 text-white font-bold">{editingCouponId ? 'Save Coupon Changes' : 'Add Coupon'}</button>
+                    {couponEditorMessage && <p className="text-cyan-300">{couponEditorMessage}</p>}
+                    <div className="space-y-2">
+                      {(globalConfig.coupons || []).length === 0 ? <p className="text-slate-500">No coupons created yet.</p> : (globalConfig.coupons || []).map((coupon) => (
+                        <div key={coupon.id || coupon.code} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#080611] border border-slate-800">
+                          <div><b className="text-white text-sm">{coupon.code}</b><div className="text-slate-400">{coupon.discountType === 'percent' ? `${coupon.discountValue}% off` : `₹${coupon.discountValue} off`} · {coupon.planIds || 'all plans'} · Uses: {coupon.usedCount || 0}{coupon.maxUses ? `/${coupon.maxUses}` : '/∞'}</div><div className="text-[10px] text-slate-500">{coupon.expiresAt ? `Expires ${coupon.expiresAt}` : 'No expiry'} · {coupon.firstPurchaseOnly ? 'First purchase only' : 'All customers'}</div></div>
+                          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { setCouponDraft({ code: coupon.code || '', discountType: coupon.discountType || 'percent', discountValue: String(coupon.discountValue ?? ''), planIds: coupon.planIds || 'all', expiresAt: coupon.expiresAt || '', maxUses: coupon.maxUses ? String(coupon.maxUses) : '', firstPurchaseOnly: coupon.firstPurchaseOnly !== false, active: coupon.active !== false }); setEditingCouponId(coupon.id); setCouponEditorMessage(`Editing ${coupon.code}. Update the fields above and save.`); }} className="px-3 py-1.5 rounded-lg bg-cyan-700 text-white font-bold">Edit</button><button type="button" onClick={() => setGlobalConfig((prev) => ({ ...prev, coupons: (prev.coupons || []).map((c) => c.id === coupon.id ? { ...c, active: !c.active } : c) }))} className={`px-3 py-1.5 rounded-lg font-bold ${coupon.active ? 'bg-emerald-700 text-white' : 'bg-slate-700 text-slate-200'}`}>{coupon.active ? 'Active' : 'Inactive'}</button><button type="button" onClick={() => setGlobalConfig((prev) => ({ ...prev, coupons: (prev.coupons || []).filter((c) => c.id !== coupon.id) }))} className="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-bold">Delete</button></div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-amber-300">This stores coupon settings in the owner config. Checkout validation, usage counting and discount enforcement must also be implemented in the trusted payment backend before coupons are used for real payments.</p>
+                  </div>
+                )}
+
+                {adminActiveSection === 'referrals' && (
+                  <div className="p-4 rounded-2xl bg-[#120d24] border border-emerald-500/30 space-y-3">
+                    <div className="font-bold text-emerald-300">Referral Rewards</div>
+                    <p className="text-slate-400">Reward the person who referred a friend with free subscription time after the referred friend's payment is verified.</p>
+                    <div className="grid md:grid-cols-2 gap-3">
+                      <div className="p-3 rounded-xl bg-[#080611] border border-slate-800 space-y-2"><div className="font-bold text-white">Plan ID: starter_99</div><label className="text-slate-400 space-y-1">Current display price (₹)<input type="number" min="0" value={globalConfig.referralStarterPrice ?? '99'} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, referralStarterPrice: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#120d24] border border-slate-700 text-white" /></label><label className="text-slate-400 space-y-1">Referrer reward (days)<input type="number" min="0" value={globalConfig.referralStarterRewardDays ?? 7} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, referralStarterRewardDays: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-lg bg-[#120d24] border border-slate-700 text-white" /></label></div>
+                      <div className="p-3 rounded-xl bg-[#080611] border border-slate-800 space-y-2"><div className="font-bold text-white">Plan ID: pro_1499</div><label className="text-slate-400 space-y-1">Current display price (₹)<input type="number" min="0" value={globalConfig.referralProPrice ?? '1499'} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, referralProPrice: e.target.value }))} className="w-full px-3 py-2 rounded-lg bg-[#120d24] border border-slate-700 text-white" /></label><label className="text-slate-400 space-y-1">Referrer reward (days)<input type="number" min="0" value={globalConfig.referralProRewardDays ?? 60} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, referralProRewardDays: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-lg bg-[#120d24] border border-slate-700 text-white" /></label></div>
+                    </div>
+                    <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" checked={globalConfig.referralsEnabled !== false} onChange={(e) => setGlobalConfig((prev) => ({ ...prev, referralsEnabled: e.target.checked }))} /> Enable referral program</label>
+                    <div className="p-3 rounded-xl bg-[#080611] border border-slate-800 text-slate-300">Rules: reward only after successful verified payment; no self-referrals; one reward per qualifying purchase; maintain a referral audit record.</div>
+                    <p className="text-[10px] text-amber-300">These are referral reward settings, not live automatic payouts yet. Referral links, fraud checks, payment-webhook verification and subscription-day crediting must be implemented server-side before launch.</p>
                   </div>
                 )}
 
@@ -4925,7 +4991,7 @@ const loggedTxn = {
                     <div className="font-bold text-violet-300">System Logs & Backup</div>
                     <p className="text-slate-400">Export the current owner configuration and transaction snapshot as a JSON backup.</p>
                     <button type="button" onClick={() => {
-                      const payload = { exportedAt: new Date().toISOString(), globalConfig, transactions, blockedEmails: globalConfig.blockedEmails || [] };
+                      const payload = { exportedAt: new Date().toISOString(), globalConfig, transactions, coupons: globalConfig.coupons || [], blockedEmails: globalConfig.blockedEmails || [] };
                       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a'); a.href = url; a.download = 'shortspilot-owner-backup.json'; a.click();
@@ -4935,6 +5001,8 @@ const loggedTxn = {
                   </div>
                 )}
 
+                {adminActiveSection === 'automation' && (
+                  <div className="space-y-4">
                 <div className="p-3.5 rounded-2xl bg-[#120d24] border border-purple-500/30 space-y-2.5">
                   <div className="font-bold text-purple-300">Engine &amp; Access Controls</div>
                   <div className="flex items-center justify-between gap-2">
@@ -5254,6 +5322,9 @@ const loggedTxn = {
                   )}
                 </div>
 
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={async () => {
@@ -5283,6 +5354,7 @@ const loggedTxn = {
                 </button>
                 {autoPublishStatus && <p className="text-[10px] text-cyan-300">{autoPublishStatus}</p>}
 
+                {adminActiveSection === 'payments' && (
                 <div className="space-y-1.5">
                   <div className="font-bold text-amber-300">
                     Transactions ({transactions.length})
@@ -5302,6 +5374,7 @@ const loggedTxn = {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             )}
           </div>
