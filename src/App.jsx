@@ -567,7 +567,7 @@ const requestGeminiMetadata = async (file) => {
     throw new Error('Video file missing or empty. Please select the video again.');
   }
 
-  const sampled = await sampleVideoFramesForAI(file, 16);
+  const sampled = await sampleVideoFramesForAI(file, 3); // Groq Qwen Vision accepts at most 3 images per request.
   if (!Array.isArray(sampled?.frames) || sampled.frames.length < 2) {
     throw new Error('Could not extract enough video frames for Gemini analysis.');
   }
