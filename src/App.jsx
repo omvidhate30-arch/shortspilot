@@ -3334,31 +3334,26 @@ const loggedTxn = {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
-                <div className="p-4 rounded-[24px] bg-gradient-to-r from-[#0e1a2b] to-[#1a0c2e] border border-cyan-500/40 flex items-center justify-between shadow-lg">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
-                      <ImageIcon className="w-5 h-5 text-cyan-300" />
+                <button
+                  type="button"
+                  onClick={() => requireGoogleAuth(() => setActiveTab('referrals'), 'Refer & Earn')}
+                  className="w-full p-4 rounded-[24px] bg-gradient-to-r from-[#0b2b25] to-[#1a0c2e] border border-emerald-400/40 flex items-center justify-between gap-2 shadow-lg text-left hover:border-emerald-300/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+                      <Gift className="w-5 h-5 text-emerald-300" />
                     </div>
-                    <div>
-                      <h3 className="text-sm font-extrabold text-white">9:16 Auto Thumbnail</h3>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-white">Refer &amp; Earn</h3>
                       <p className="text-[10.5px] text-slate-300">
-                        Active Hook:{' '}
-                        <span className="text-amber-300 font-bold">
-                          {selectedThumbConcept?.hookText}
-                        </span>
+                        Invite friends and earn free subscription time
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requireGoogleAuth(() => setIsThumbnailModalOpen(true), '9:16 Thumbnail Preset')
-                    }
-                    className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-[11px] font-extrabold cursor-pointer shadow-md"
-                  >
-                    Choose Style
-                  </button>
-                </div>
+                  <span className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#04110f] text-[11px] font-extrabold shadow-md shrink-0">
+                    Open
+                  </span>
+                </button>
 
                 <div className="p-4 rounded-[24px] bg-[#110c22] border border-emerald-500/40 flex items-center justify-between gap-2">
                   <div>
