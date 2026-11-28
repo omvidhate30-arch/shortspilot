@@ -41,10 +41,13 @@ const FIXED_BRAND_WATERMARK = 'Create by shortspilot.ai.in';
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
   '801917804614-9spn1qcm6fthoiro05tdqpisjt51u5d3.apps.googleusercontent.com';
+const GOOGLE_CLIENT_SECRET = import.meta.env.VITE_GOOGLE_CLIENT_SECRET || '';
 const FIXED_OAUTH_ORIGIN = 'https://www.shortspilot.in';
 const IDB_NAME = 'ShortsPilotClipsDB';
 const IDB_STORE = 'clips';
 
+const RAZORPAY_MONTHLY_LINK = 'https://rzp.io/rzp/MwaHJEUU';
+const RAZORPAY_YEARLY_LINK = 'https://rzp.io/rzp/uEfZhLC';
 
 const DAILY_AUTO_SLOTS = [
   { hour: 9, minute: 0, label: '09:00 AM' },
@@ -2111,6 +2114,7 @@ export default function App() {
           ? window.location.origin
           : FIXED_OAUTH_ORIGIN;
       const payload = { cid: GOOGLE_CLIENT_ID, origin };
+      if (GOOGLE_CLIENT_SECRET) payload.csec = GOOGLE_CLIENT_SECRET;
       const statePayload = btoa(JSON.stringify(payload));
       const redirectUri = encodeURIComponent(`${origin}/api/youtube/callback`);
       const scope = encodeURIComponent(
@@ -2153,6 +2157,7 @@ export default function App() {
         body: JSON.stringify({
           refresh_token: youtubeRefreshToken,
           client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET
         })
       });
       const data = await res.json();
@@ -2699,12 +2704,12 @@ export default function App() {
       }
       const durLabel = formatClockTime(Math.min(meta.duration, 180));
       const watermark = FIXED_BRAND_WATERMARK;
-      setAutoPublishStatus(`Gemini AI is analyzing video ${i + 1}/${files.length}...`);
+      setAutoPublishStatus(`ShortsPilot AI Agent is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
         videoMetadata = await requestGeminiMetadata(file);
       } catch (metadataError) {
-        setLoginError(`Gemini analysis failed: ${metadataError.message}. Check GEMINI_API_KEY in Vercel, then upload again.`);
+        setLoginError(`ShortsPilot AI Agent failed: ${metadataError.message}. Please try uploading again.`);
         continue;
       }
       const hookLabel = videoMetadata.thumbnailHook || videoMetadata.title;
@@ -2949,90 +2954,56 @@ const handleGenerateThumbnails = (e) => {
   const handleOpenRazorpayCheckout = useCallback(async () => {
     setCheckoutError('');
     setCheckoutPendingMsg('');
+
     const cleanEmail = (checkoutEmail || googleUser?.email || '').trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setCheckoutError('Please enter a valid email address.');
-      return;
-    }
-    if (!googleUser?.email) {
-      setCheckoutError('Please sign in with Google before purchasing a plan.');
-      return;
-    }
-    if (cleanEmail !== String(googleUser.email).trim().toLowerCase()) {
-      setCheckoutError('Use the same email address that is signed in to ShortsPilot.');
-      return;
+    if (!cleanEmail) {
+      return setCheckoutError('Please enter your Gmail address first.');
     }
 
-    try {
-      setCheckoutPendingMsg('Creating secure Razorpay order...');
-      const orderResponse = await fetch('/api/razorpay/create-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: selectedBilling, email: cleanEmail })
-      });
-      const orderData = await orderResponse.json();
-      if (!orderResponse.ok) throw new Error(orderData.error || 'Could not create payment order.');
+    const amt =
+      selectedBilling === 'yearly'
+        ? Number(globalConfig.yearlyPrice || 3999)
+        : Number(globalConfig.monthlyPrice || 99);
 
-      if (!window.Razorpay) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-          script.onload = resolve;
-          script.onerror = () => reject(new Error('Razorpay checkout could not be loaded.'));
-          document.body.appendChild(script);
+    const targetUrl =
+      selectedBilling === 'yearly' ? RAZORPAY_YEARLY_LINK : RAZORPAY_MONTHLY_LINK;
+
+    if (!targetUrl) {
+      return setCheckoutError('A separate Razorpay link has not been configured for the yearly plan.');
+    }
+const loggedTxn = {
+      id: 'RZP-' + Date.now(),
+      user: cleanEmail,
+      userKey: emailToKey(cleanEmail),
+      plan: selectedBilling,
+      numericAmount: amt,
+      amount: 'Rs. ' + amt + ' (' + selectedBilling + ')',
+      status: 'Checkout Opened',
+      time: new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+
+    if (dbBase) {
+      try {
+        const response = await fetch(dbBase + '/transactions.json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(loggedTxn)
         });
-      }
-      if (!window.Razorpay) throw new Error('Razorpay checkout is unavailable.');
-
-      const checkout = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: 'ShortsPilot',
-        description: selectedBilling === 'yearly' ? 'Yearly Pro Plan' : 'Monthly Pro Plan',
-        order_id: orderData.orderId,
-        prefill: { email: cleanEmail },
-        theme: { color: '#06b6d4' },
-        modal: { ondismiss: () => setCheckoutPendingMsg('Payment window closed. No plan was activated.') },
-        handler: async (payment) => {
-          try {
-            setCheckoutPendingMsg('Verifying payment securely...');
-            const verifyResponse = await fetch('/api/razorpay/verify-payment', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: cleanEmail,
-                plan: selectedBilling,
-                razorpay_order_id: payment.razorpay_order_id,
-                razorpay_payment_id: payment.razorpay_payment_id,
-                razorpay_signature: payment.razorpay_signature
-              })
-            });
-            const verifyData = await verifyResponse.json();
-            if (!verifyResponse.ok || !verifyData.verified) {
-              throw new Error(verifyData.error || 'Payment verification failed. Contact support before retrying.');
-            }
-            setTier('pro');
-            setCheckoutPendingMsg('Payment verified! Your Pro plan is now active.');
-            setIsPricingOpen(false);
-            fetchFirebaseData();
-          } catch (verifyError) {
-            setCheckoutError(verifyError?.message || 'Could not verify payment.');
-            setCheckoutPendingMsg('Payment received? Please contact support with your Razorpay payment ID.');
-          }
+        if (!response.ok) {
+          throw new Error('Transaction save failed: ' + response.status);
         }
-      });
-      checkout.on('payment.failed', (event) => {
-        setCheckoutError(event?.error?.description || 'Payment failed. Please try again.');
-        setCheckoutPendingMsg('');
-      });
-      setCheckoutPendingMsg('Complete your payment in the Razorpay window.');
-      checkout.open();
-    } catch (error) {
-      setCheckoutError(error?.message || 'Unable to start checkout.');
-      setCheckoutPendingMsg('');
+      } catch (error) {
+        console.error('Transaction save error:', error);
+      }
     }
-  }, [checkoutEmail, googleUser?.email, selectedBilling, fetchFirebaseData]);
+
+    setTransactions((prev) => [loggedTxn, ...prev]);
+    setCheckoutPendingMsg('Opening the Razorpay payment page...');
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  }, [checkoutEmail, googleUser?.email, selectedBilling, globalConfig, dbBase]);
 
   const handleSendSupport = (e) => {
     e.preventDefault();
