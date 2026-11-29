@@ -2701,7 +2701,18 @@ export default function App() {
       const meta = await readVideoMetadata(file);
       let shortBlob;
       try {
-        shortBlob = await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180));
+        // Preserve the original file when it is already in 9:16 format.
+        // Re-recording an already vertical video through canvas/MediaRecorder can
+        // introduce dropped frames, frame-rate changes, and audio/video sync issues.
+        const sourceRatio = Number(meta.width) / Number(meta.height);
+        const isAlreadyVerticalShort =
+          Number.isFinite(sourceRatio) &&
+          meta.height > meta.width &&
+          Math.abs(sourceRatio - 9 / 16) <= 0.025;
+
+        shortBlob = isAlreadyVerticalShort
+          ? file
+          : await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180));
       } catch (conversionError) {
         setLoginError(`Video conversion failed: ${conversionError?.message || 'Unknown error'}`);
         continue;
