@@ -1314,6 +1314,9 @@ const GoogleVerificationGuideModal = React.memo(
           </button>
 
           <div className="space-y-1 pr-6">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-[10px] font-black tracking-wider text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.18)]">
+              HOW TO CONNECT SAFELY
+            </span>
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[10px] font-extrabold text-cyan-300">
               {current.badge}
             </span>
