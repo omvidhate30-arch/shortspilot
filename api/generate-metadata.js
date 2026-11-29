@@ -1,9 +1,7 @@
 
 // Vercel serverless endpoint: /api/generate-metadata
 // ShortsPilot AI - Groq Vision integration
-// Required Environment Variables:
-// GROQ_API_KEY
-// GROQ_VISION_MODEL
+// Required: GROQ_API_KEY, GROQ_VISION_MODEL
 // Optional: GROQ_FALLBACK_VISION_MODEL
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -128,20 +126,18 @@ function parseFrameData(value) {
 }
 
 function buildMessages(frames, duration) {
-  const content = [
-    {
-      type: "text",
-      text:
-        `Analyze these sampled frames from a ${Number(duration) || "unknown"} second video.\n\n` +
-        `Generate accurate YouTube Shorts metadata based only on visible content.\n` +
-        `Return one JSON object with this schema: ` +
-        `{"title":"Engaging title under 90 characters",` +
-        `"description":"1-3 natural sentences",` +
-        `"hashtags":["#Shorts","#relevantTag"],` +
-        `"thumbnailHook":"2-5 words"}.\n` +
-        `Do not invent facts. Use relevant hashtags and avoid generic repetition.`
-    }
-  ];
+  const content = [{
+    type: "text",
+    text:
+      `Analyze these sampled frames from a ${Number(duration) || "unknown"} second video.\n\n` +
+      `Generate accurate YouTube Shorts metadata based only on visible content.\n` +
+      `Return one JSON object with this schema: ` +
+      `{"title":"Engaging title under 90 characters",` +
+      `"description":"1-3 natural sentences",` +
+      `"hashtags":["#Shorts","#relevantTag"],` +
+      `"thumbnailHook":"2-5 words"}.\n` +
+      `Do not invent facts. Use relevant hashtags and avoid generic repetition.`
+  }];
 
   for (const frame of frames.slice(0, 3)) {
     if (!frame?.data) continue;
@@ -161,12 +157,10 @@ function buildMessages(frames, duration) {
     });
   }
 
-  return [
-    {
-      role: "user",
-      content
-    }
-  ];
+  return [{
+    role: "user",
+    content
+  }];
 }
 
 export default async function handler(req, res) {
