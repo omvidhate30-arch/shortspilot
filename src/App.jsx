@@ -505,8 +505,8 @@ const sampleVideoFramesForAI = async (file, maxFrames = 24) => {
     const safeMaxFrames = Math.max(2, Math.min(24, Number(maxFrames) || 24));
     const count = Math.max(2, Math.min(safeMaxFrames, Math.ceil(duration / Math.max(2, duration / safeMaxFrames))));
     const canvas = document.createElement('canvas');
-    canvas.width = 480;
-    canvas.height = 270;
+    canvas.width = 320;
+    canvas.height = 180;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Frame canvas unavailable');
     const frames = [];
@@ -551,7 +551,7 @@ const sampleVideoFramesForAI = async (file, maxFrames = 24) => {
       }
       if (!video.videoWidth || !video.videoHeight) throw new Error('Video frame is blank or unsupported.');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.42);
       frames.push({ time: Number(time.toFixed(2)), data: dataUrl.split(',')[1] });
     }
 
@@ -569,9 +569,9 @@ const requestGeminiMetadata = async (file) => {
     throw new Error('Video file missing or empty. Please select the video again.');
   }
 
-  const sampled = await sampleVideoFramesForAI(file, 3); // Groq Qwen Vision accepts at most 3 images per request.
+  const sampled = await sampleVideoFramesForAI(file, 2); // Two compact frames reduce vision-token usage and avoid TPM spikes.
   if (!Array.isArray(sampled?.frames) || sampled.frames.length < 2) {
-    throw new Error('Could not extract enough video frames for Gemini analysis.');
+    throw new Error('ShortsPilot AI could not extract enough video frames. Please try again.');
   }
 
   let response;
@@ -607,7 +607,7 @@ const requestGeminiMetadata = async (file) => {
   }
 
   if (!payload.title || !payload.description || !Array.isArray(payload.hashtags)) {
-    throw new Error('Gemini returned incomplete metadata. Please try again.');
+    throw new Error('ShortsPilot AI returned incomplete metadata. Please try again.');
   }
 
   const hashtags = [...new Set(
@@ -619,7 +619,7 @@ const requestGeminiMetadata = async (file) => {
   )].slice(0, 5);
 
   if (!hashtags.length) {
-    throw new Error('Gemini did not return any usable hashtags.');
+    throw new Error('ShortsPilot AI did not return any usable hashtags.');
   }
 
   return {
@@ -644,10 +644,10 @@ const requestGeminiHighlights = async ({ file, count, topic }) => {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload.error || `Gemini analysis failed (${response.status})`);
+    throw new Error(payload.error || `ShortsPilot AI analysis failed (${response.status})`);
   }
   if (!Array.isArray(payload.highlights) || payload.highlights.length !== count) {
-    throw new Error('Gemini did not return the required number of valid clips.');
+    throw new Error('ShortsPilot AI could not return the required number of valid clips.');
   }
   return payload.highlights
     .map((clip) => ({
@@ -1228,7 +1228,7 @@ const GoogleVerificationGuideModal = React.memo(
 
     const guideSteps = [
       {
-        badge: 'STEP 1 OF 3 • CLICK ADVANCED 100% SAFE',
+        badge: 'STEP 1 OF 3 • CLICK ADVANCED',
         title: '1. Select "Advanced" on the warning screen',
         desc: blockedOptionName
           ? `Sign in with Google to use "${blockedOptionName}". If Google verification is still pending, select "Advanced" on the warning screen.`
@@ -2856,12 +2856,12 @@ export default function App() {
       }
       const durLabel = formatClockTime(Math.min(meta.duration, 180));
       const watermark = FIXED_BRAND_WATERMARK;
-      setAutoPublishStatus(`Gemini AI is analyzing video ${i + 1}/${files.length}...`);
+      setAutoPublishStatus(`ShortsPilot AI is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
         videoMetadata = await requestGeminiMetadata(file);
       } catch (metadataError) {
-        setLoginError(`Gemini analysis failed: ${metadataError.message}. Check GEMINI_API_KEY in Vercel, then upload again.`);
+        setLoginError(`ShortsPilot AI analysis failed: ${metadataError.message}. Check GROQ_API_KEY and GROQ_VISION_MODEL in Vercel, then upload again.`);
         continue;
       }
       const hookLabel = videoMetadata.thumbnailHook || videoMetadata.title;
@@ -2931,7 +2931,7 @@ export default function App() {
     setIsSplitterModalOpen(false);
     setLoginError('');
     const count = Math.max(1, Math.min(5, Number(clipSplitCount) || 3));
-    setAutoPublishStatus(`Gemini AI is analyzing video highlights (${count} clips)...`);
+    setAutoPublishStatus(`ShortsPilot AI is analyzing video highlights (${count} clips)...`);
 
     try {
       const detectedTopic = detectTopicFromFile(file.name);
@@ -2982,7 +2982,7 @@ export default function App() {
           highlight.thumbnailHook || defaultHook
         );
         const segmentBlob = await createVerticalShortBlob(file, startSec, endSec);
-        setAutoPublishStatus(`Gemini is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
+        setAutoPublishStatus(`ShortsPilot AI is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
         const segmentMetadata = await requestGeminiMetadata(segmentBlob);
         const aiMeta = {
           ...aiMetaBase,
