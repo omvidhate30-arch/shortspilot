@@ -1228,7 +1228,7 @@ const GoogleVerificationGuideModal = React.memo(
 
     const guideSteps = [
       {
-        badge: 'STEP 1 OF 3 • CLICK ADVANCED',
+        badge: 'STEP 1 OF 3 • CLICK ADVANCED 100% SAFE',
         title: '1. Select "Advanced" on the warning screen',
         desc: blockedOptionName
           ? `Sign in with Google to use "${blockedOptionName}". If Google verification is still pending, select "Advanced" on the warning screen.`
