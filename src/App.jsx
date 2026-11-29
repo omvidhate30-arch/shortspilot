@@ -1210,36 +1210,170 @@ const buildThumbnailConcepts = (topic = 'VIRAL') => {
   ];
 };
 
-const GoogleVerificationGuiuserdal = React.memo(
-  ({ isOpen, onClose, onConnectGoogle, isLoggingIn, blockedOptionName = '' }) => {
+const GoogleVerificationGuideModal = React.memo(
+  ({
+    isOpen,
+    onClose,
+    onConnectGoogle,
+    isLoggingIn,
+    blockedOptionName = ''
+  }) => {
+    const [stepIndex, setStepIndex] = useState(0);
+
+    useEffect(() => {
+      if (isOpen) setStepIndex(0);
+    }, [isOpen]);
+
     if (!isOpen) return null;
+
+    const guideSteps = [
+      {
+        badge: 'STEP 1 OF 3 • CLICK ADVANCED',
+        title: '1. Select "Advanced" on the warning screen',
+        desc: blockedOptionName
+          ? `Sign in with Google to use "${blockedOptionName}". If Google verification is still pending, select "Advanced" on the warning screen.`
+          : 'A warning may appear while Google verification is pending. Select "Advanced" in the lower-left corner.',
+        renderVisual: () => (
+          <div className="w-full rounded-2xl bg-white text-slate-900 p-3.5 shadow-inner border border-slate-300 space-y-2.5 select-none">
+            <div className="flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-xs font-black flex items-center justify-center">
+                !
+              </span>
+              <span className="text-[11px] font-extrabold text-slate-800">
+                Google hasn&apos;t verified this app
+              </span>
+            </div>
+            <p className="text-[9.5px] text-slate-600 leading-snug">
+              The app is requesting access to sensitive info in your Google Account.
+            </p>
+            <div className="flex items-center justify-between pt-1">
+              <span className="px-2.5 py-1 rounded-md bg-amber-100 border-2 border-rose-500 text-[10px] font-extrabold text-blue-700 animate-pulse">
+                👆 Advanced
+              </span>
+              <span className="px-3 py-1 rounded bg-blue-600 text-white text-[10px] font-bold">
+                Back to safety
+              </span>
+            </div>
+          </div>
+        )
+      },
+      {
+        badge: 'STEP 2 OF 3 • GO TO SHORTSPILOT',
+        title: '2. Select "Go to shortspilot.in"',
+        desc: 'After opening Advanced, select the "Go to shortspilot.in (unsafe)" link to continue.',
+        renderVisual: () => (
+          <div className="w-full rounded-2xl bg-white text-slate-900 p-3.5 shadow-inner border border-slate-300 space-y-2 select-none">
+            <div className="text-[10px] font-bold text-slate-500">Advanced options opened:</div>
+            <p className="text-[9.5px] text-slate-600 leading-snug">
+              Only continue if you understand the risks and trust the developer.
+            </p>
+            <div className="p-2 rounded-lg bg-cyan-50 border-2 border-rose-500 text-[10px] font-extrabold text-blue-700 underline animate-pulse">
+              👆 Go to shortspilot.in (unsafe)
+            </div>
+          </div>
+        )
+      },
+      {
+        badge: 'STEP 3 OF 3 • ALLOW & CONTINUE',
+        title: '3. Grant Permission and Continue',
+        desc: 'On the next screen, review the YouTube upload permission and select "Continue" to connect your account.',
+        renderVisual: () => (
+          <div className="w-full rounded-2xl bg-white text-slate-900 p-3.5 shadow-inner border border-slate-300 space-y-2 select-none">
+            <div className="text-[10.5px] font-extrabold text-slate-800">
+              ShortsPilot AI wants access to your Google Account
+            </div>
+            <div className="flex items-center gap-2 text-[9.5px] text-slate-700 bg-slate-100 p-1.5 rounded">
+              <span className="text-emerald-600 font-black">✓</span>
+              <span>Manage &amp; upload your YouTube videos</span>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <span className="px-2.5 py-1 rounded border border-slate-300 text-[9.5px] text-slate-600">
+                Cancel
+              </span>
+              <span className="px-3 py-1 rounded bg-blue-600 border-2 border-rose-500 text-white text-[10px] font-extrabold animate-pulse">
+                👆 Continue
+              </span>
+            </div>
+          </div>
+        )
+      }
+    ];
+
+    const current = guideSteps[stepIndex] || guideSteps[0];
+
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
-        <div className="relative w-full max-w-md rounded-3xl bg-[#0b0818] border border-cyan-500/50 p-5 space-y-4 shadow-2xl">
-          <button type="button" onClick={onClose} aria-label="Close Google notice" className="absolute top-4 right-4 text-slate-400 hover:text-white cursor-pointer">
+        <div className="relative w-full max-w-sm rounded-3xl bg-[#0b0818] border border-cyan-500/50 p-5 space-y-3.5 shadow-2xl">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close guide popup"
+            className="absolute top-4 right-4 text-slate-400 hover:text-white cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
-          <div className="pr-7 space-y-1">
-            <span className="inline-block px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">GOOGLE CONNECTION NOTICE</span>
-            <h3 className="text-base font-extrabold text-white">Review before connecting</h3>
-            <p className="text-xs text-slate-400">Feature: {blockedOptionName || 'Google sign-in'}</p>
+
+          <div className="space-y-1 pr-6">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[10px] font-extrabold text-cyan-300">
+              {current.badge}
+            </span>
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
+              <Lock className="w-4 h-4 text-cyan-300 shrink-0" />
+              <span>{current.title}</span>
+            </h3>
           </div>
-          <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3.5 space-y-2">
-            <p className="text-xs font-extrabold text-amber-200">Google verification status</p>
-            <p className="text-xs leading-relaxed text-slate-200">ShortsPilot may display a Google “app not verified” warning while OAuth verification is pending. ShortsPilot is not claiming to be approved or endorsed by Google.</p>
-          </div>
-          <div className="rounded-2xl bg-[#120d24] border border-purple-500/30 p-3.5 space-y-2">
-            <p className="text-xs font-extrabold text-white">Permission requested</p>
-            <p className="text-xs leading-relaxed text-slate-300">The app requests permission to manage and upload videos to your YouTube account. Review the exact permissions on Google's consent screen before allowing access.</p>
-            <p className="text-[11px] leading-relaxed text-slate-400">Only continue if you trust the app and understand the access requested. You can cancel here or on Google's page.</p>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="flex-1 py-3 rounded-2xl bg-white/5 border border-white/15 text-slate-200 font-bold text-xs">Cancel</button>
-            <button type="button" onClick={onConnectGoogle} disabled={isLoggingIn} className="flex-1 py-3 rounded-2xl bg-[#4285F4] hover:bg-blue-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 disabled:opacity-60">
-              <Youtube className="w-4 h-4" />
-              <span>{isLoggingIn ? 'Connecting...' : 'Continue to Google'}</span>
+
+          {current.renderVisual()}
+
+          <p className="text-[11.5px] text-slate-200 leading-relaxed bg-[#120d24] p-3 rounded-2xl border border-purple-500/30">
+            {current.desc}
+          </p>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
+              disabled={stepIndex === 0}
+              className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300 disabled:opacity-35 cursor-pointer"
+            >
+              Prev
+            </button>
+
+            <div className="flex items-center gap-1.5">
+              {guideSteps.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setStepIndex(idx)}
+                  aria-label={`Guide step ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    stepIndex === idx ? 'w-5 bg-cyan-400' : 'w-2 bg-slate-600'
+                  }`}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setStepIndex((prev) => Math.min(guideSteps.length - 1, prev + 1))
+              }
+              disabled={stepIndex === guideSteps.length - 1}
+              className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-cyan-300 disabled:opacity-35 cursor-pointer"
+            >
+              Next
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onConnectGoogle}
+            disabled={isLoggingIn}
+            className="w-full py-3 rounded-2xl bg-[#4285F4] hover:bg-blue-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-60"
+          >
+            <Youtube className="w-4 h-4 text-white" />
+            <span>{isLoggingIn ? 'Connecting...' : 'Connect Google'}</span>
+          </button>
         </div>
       </div>
     );
@@ -3210,7 +3344,7 @@ const loggedTxn = {
                     </div>
                     <button
                       type="button"
-                      onClick={startGoogleLogin}
+                      onClick={() => openGoogleGuidePopup(startGoogleLogin, 'Google Login')}
                       disabled={isLoggingIn}
                       className="px-3.5 py-1.5 rounded-xl bg-[#4285F4] hover:bg-blue-500 text-white text-[11px] lg:text-xs font-extrabold cursor-pointer shrink-0 shadow-lg disabled:opacity-60"
                     >
@@ -4012,7 +4146,7 @@ const loggedTxn = {
         />
       </div>
 
-      <GoogleVerificationGuiuserdal
+      <GoogleVerificationGuideModal
         isOpen={isAuthGateModalOpen}
         onClose={() => {
           pendingActionRef.current = null;
