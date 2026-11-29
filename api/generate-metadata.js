@@ -1,19 +1,31 @@
 
 // Vercel serverless endpoint: /api/generate-metadata
-// Groq Vision integration.
-// Required: GROQ_API_KEY
-// Optional: GROQ_VISION_MODEL, GROQ_FALLBACK_VISION_MODEL
+// ShortsPilot AI - Groq Vision integration
+// Required Environment Variables:
+// GROQ_API_KEY
+// GROQ_VISION_MODEL
+// Optional: GROQ_FALLBACK_VISION_MODEL
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function retryDelay(response, attempt) {
+function retryDelay(response, data, attempt) {
   const retryAfter = Number(response?.headers?.get("retry-after"));
 
   if (Number.isFinite(retryAfter) && retryAfter > 0) {
-    return Math.min(retryAfter * 1000, 15000);
+    return Math.min(retryAfter * 1000, 20000);
   }
 
-  return Math.min(1000 * (2 ** (attempt - 1)), 8000);
+  const message = String(data?.error?.message || "");
+  const secondsMatch = message.match(/try again in\s+([0-9.]+)\s*s/i);
+
+  if (secondsMatch) {
+    return Math.min(
+      Math.ceil(Number(secondsMatch[1]) * 1000) + 500,
+      20000
+    );
+  }
+
+  return Math.min(1500 * (2 ** (attempt - 1)), 10000);
 }
 
 async function callGroq({ apiKey, model, messages }) {
@@ -55,7 +67,8 @@ async function callGroq({ apiKey, model, messages }) {
     if (response.ok) return data;
 
     lastError =
-      data?.error?.message || `Groq API error (${response.status})`;
+      data?.error?.message ||
+      `ShortsPilot AI service error (${response.status})`;
 
     const retryable = [408, 429, 500, 502, 503, 504].includes(
       response.status
@@ -68,11 +81,19 @@ async function callGroq({ apiKey, model, messages }) {
     }
 
     if (attempt < 3) {
-      await sleep(retryDelay(response, attempt));
+      await sleep(retryDelay(response, data, attempt));
     }
   }
 
-  const error = new Error(lastError);
+  const isRateLimit =
+    /rate.?limit|tokens per minute|too many requests/i.test(lastError);
+
+  const error = new Error(
+    isRateLimit
+      ? "ShortsPilot AI is temporarily busy. Please wait a few seconds and upload again."
+      : lastError
+  );
+
   error.status = 503;
   throw error;
 }
@@ -113,28 +134,15 @@ function buildMessages(frames, duration) {
       text:
         `Analyze these sampled frames from a ${Number(duration) || "unknown"} second video.\n\n` +
         `Generate accurate YouTube Shorts metadata based only on visible content.\n` +
-        `Identify the actual subject, action, setting and most interesting moment.\n\n` +
-        `TITLE RULES:\n` +
-        `- Write an engaging, natural title under 70 characters.\n` +
-        `- Make it specific to the actual video.\n` +
-        `- Do not invent facts or use misleading clickbait.\n` +
-        `- Never mention frame count, duration or editing speed.\n\n` +
-        `DESCRIPTION RULES:\n` +
-        `- Write 1-2 natural sentences about the visible content.\n` +
-        `- Avoid generic filler and keyword stuffing.\n` +
-        `- Do not invent names, locations or events.\n\n` +
-        `HASHTAG RULES:\n` +
-        `- Return 3-5 relevant hashtags.\n` +
-        `- Include #Shorts once.\n` +
-        `- Avoid automatically repeating #Viral and #Trending.\n\n` +
-        `THUMBNAIL HOOK:\n` +
-        `- Write 2-5 short words matching the video.\n\n` +
-        `Return valid JSON only:\n` +
-        `{"title":"Specific title","description":"Natural description","hashtags":["#Shorts","#RelevantTag"],"thumbnailHook":"Short hook"}`
+        `Return one JSON object with this schema: ` +
+        `{"title":"Engaging title under 90 characters",` +
+        `"description":"1-3 natural sentences",` +
+        `"hashtags":["#Shorts","#relevantTag"],` +
+        `"thumbnailHook":"2-5 words"}.\n` +
+        `Do not invent facts. Use relevant hashtags and avoid generic repetition.`
     }
   ];
 
-  // IMPORTANT: Qwen Vision supports a maximum of 3 images per request.
   for (const frame of frames.slice(0, 3)) {
     if (!frame?.data) continue;
 
@@ -181,6 +189,12 @@ export default async function handler(req, res) {
   if (!apiKey) {
     return res.status(500).json({
       error: "GROQ_API_KEY is missing in Vercel Environment Variables."
+    });
+  }
+
+  if (!primaryModel) {
+    return res.status(500).json({
+      error: "No vision model is configured. Set GROQ_VISION_MODEL in Vercel."
     });
   }
 
@@ -241,7 +255,7 @@ export default async function handler(req, res) {
 
     if (!output) {
       return res.status(502).json({
-        error: "Groq returned an empty response."
+        error: "ShortsPilot AI returned an empty response."
       });
     }
 
@@ -255,15 +269,12 @@ export default async function handler(req, res) {
       data = JSON.parse(cleaned);
     } catch {
       return res.status(502).json({
-        error: "Groq returned invalid JSON."
+        error: "ShortsPilot AI returned an invalid response. Please retry."
       });
     }
 
     const title = String(data.title || "").trim();
-
-    const description = String(
-      data.description || ""
-    ).trim();
+    const description = String(data.description || "").trim();
 
     const hashtags = [
       ...new Set(
@@ -274,9 +285,7 @@ export default async function handler(req, res) {
               .replace(/[^\p{L}\p{N}_#]/gu, "");
 
             return clean
-              ? clean.startsWith("#")
-                ? clean
-                : `#${clean}`
+              ? (clean.startsWith("#") ? clean : `#${clean}`)
               : "";
           })
           .filter((tag) => tag.length > 1)
@@ -285,7 +294,7 @@ export default async function handler(req, res) {
 
     if (!title || !description || !hashtags.length) {
       return res.status(502).json({
-        error: "Groq metadata was incomplete."
+        error: "ShortsPilot AI metadata was incomplete. Please retry."
       });
     }
 
@@ -297,22 +306,23 @@ export default async function handler(req, res) {
         data.thumbnailHook || title
       ).trim().slice(0, 40),
       model: usedModel,
-      provider: "groq"
+      provider: "shortspilot-ai"
     });
 
   } catch (error) {
-    console.error("Groq generate metadata error:", error);
+    console.error("ShortsPilot AI metadata error:", error);
 
     const status = [
-      400, 401, 403, 404, 408, 413, 422, 429,
-      500, 502, 503, 504
+      400, 401, 403, 404, 408, 413,
+      422, 429, 500, 502, 503, 504
     ].includes(error.status)
       ? (error.status >= 500 ? 503 : error.status)
       : 503;
 
     return res.status(status).json({
       error:
-        error.message || "Groq metadata generation failed."
+        error.message ||
+        "ShortsPilot AI metadata generation failed."
     });
   }
 }
