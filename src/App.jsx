@@ -67,21 +67,17 @@ const getNextSlotLabel = (index = 0) => {
   return `${slot.label} (Slot ${safeIdx + 1}/4)`;
 };
 
-// Assign the nearest future daily slot. Ignore expired/invalid queue entries and
-// search a longer horizon so a large queue cannot leave the UI stuck on preparation.
+// Assign the nearest future daily slot, skipping slots already reserved by queued Shorts.
 const getNextAvailableSchedule = (reservedTimestamps = [], fromDate = new Date()) => {
-  const now = new Date(fromDate);
-  const nowMs = now.getTime();
   const reserved = new Set(
-    (Array.isArray(reservedTimestamps) ? reservedTimestamps : [])
-      .map((value) => new Date(value).getTime())
-      .filter((timestamp) => Number.isFinite(timestamp) && timestamp > nowMs)
+    reservedTimestamps.map((value) => new Date(value).getTime()).filter(Number.isFinite)
   );
+  const nowMs = fromDate.getTime();
 
-  for (let dayOffset = 0; dayOffset < 5 * 366; dayOffset += 1) {
-    const day = new Date(now);
+  for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
+    const day = new Date(fromDate);
     day.setDate(day.getDate() + dayOffset);
-    for (let slotIndex = 0; slotIndex < DAILY_AUTO_SLOTS.length; slotIndex += 1) {
+    for (let slotIndex = 0; slotIndex < DAILY_AUTO_SLOTS.length; slotIndex++) {
       const slot = DAILY_AUTO_SLOTS[slotIndex];
       const candidate = new Date(day);
       candidate.setHours(slot.hour, slot.minute, 0, 0);
@@ -96,7 +92,7 @@ const getNextAvailableSchedule = (reservedTimestamps = [], fromDate = new Date()
       };
     }
   }
-  throw new Error('No free upload slot was found in the next five years. Remove old scheduled queue items or try again.');
+  throw new Error('Could not find an available upload slot in the next 365 days.');
 };
 
 const SHORTSPILOT_400_URLS = Array.from({ length: 400 }, (_, idx) => {
@@ -1978,6 +1974,36 @@ function PrivacyPolicyPage() {
   );
 }
 
+
+function TermsOfServicePage() {
+  const updated = 'November 30, 2026';
+  return (
+    <main className="min-h-screen bg-[#05030a] text-slate-100 px-5 py-12">
+      <article className="mx-auto max-w-3xl rounded-3xl border border-slate-800 bg-[#100b1e] p-6 sm:p-10 space-y-6">
+        <a href="/" className="text-sm text-cyan-300 hover:underline">← Back to ShortsPilot</a>
+        <header className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-300">ShortsPilot</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold">Terms of Service</h1>
+          <p className="text-sm text-slate-400">Last updated: {updated}</p>
+        </header>
+        <p className="leading-7 text-slate-300">These Terms of Service (“Terms”) apply to your access to and use of the ShortsPilot website and services. By accessing or using ShortsPilot, you agree to these Terms. If you do not agree, do not use the service.</p>
+        <section className="space-y-2"><h2 className="text-xl font-bold">1. About ShortsPilot</h2><p className="leading-7 text-slate-300">ShortsPilot provides tools intended to help users prepare, organize, schedule, and manage short-form video content and related social media workflows. Available features may change, depend on your plan, or be temporarily unavailable.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">2. Eligibility and your account</h2><p className="leading-7 text-slate-300">You must be legally able to enter into a binding agreement to use the service. You are responsible for keeping your account credentials and connected accounts secure, providing accurate information, and all activity performed through your account. Notify us promptly if you believe your account has been accessed without permission.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">3. Connected services and permissions</h2><p className="leading-7 text-slate-300">Some features may require you to connect third-party services such as Google, YouTube, or Instagram. When you connect an account, you authorize the access and actions described in the permission screens and settings you approve. You can disconnect or revoke access through the relevant third-party account settings. Your use of third-party services is also governed by their own terms and policies. ShortsPilot is not endorsed by or affiliated with Google, YouTube, Instagram, or Meta unless expressly stated.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">4. Your content and responsibilities</h2><p className="leading-7 text-slate-300">You retain responsibility for videos, images, captions, music, and other material that you upload, process, schedule, or publish through ShortsPilot (“Your Content”). You represent that you own or have all permissions, licences, and rights needed to use and publish Your Content. You are responsible for reviewing content, captions, privacy settings, audience settings, and publishing times before content is posted.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">5. Acceptable use</h2><p className="leading-7 text-slate-300">You must not use ShortsPilot to break any law, infringe another person’s rights, distribute harmful or misleading material, spam or manipulate engagement, interfere with the service, attempt unauthorized access, or violate the terms, policies, or technical limits of a connected platform. We may restrict or suspend access where we reasonably believe these Terms or applicable rules have been violated.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">6. Publishing, scheduling, and availability</h2><p className="leading-7 text-slate-300">Scheduling and publishing depend on factors including your settings, account permissions, network connectivity, and third-party platform availability and rules. We do not guarantee that a video will be processed, scheduled, or published at a particular time, or that a third-party platform will accept or retain it. You should check the status of important posts in the relevant platform account.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">7. Plans, payments, and cancellations</h2><p className="leading-7 text-slate-300">Certain features may require payment. Prices, plan features, billing periods, and applicable taxes will be shown at checkout or on the relevant pricing page. Payments may be processed by a third-party payment provider and are subject to that provider’s terms. Unless required by applicable law or expressly stated at purchase, payments are not refundable. Any cancellation or plan change will take effect as described at the time of purchase.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">8. Intellectual property</h2><p className="leading-7 text-slate-300">ShortsPilot and its software, branding, design, and other service materials are owned by or licensed to the service operator and are protected by applicable intellectual property laws. These Terms give you a limited, revocable, non-exclusive right to use the service for its intended purpose. No other rights are transferred to you.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">9. Suspension and termination</h2><p className="leading-7 text-slate-300">You may stop using ShortsPilot at any time and disconnect third-party accounts through their account settings. We may suspend or end access to all or part of the service if needed to protect users or the service, comply with law, address misuse, or enforce these Terms. Provisions that by their nature should continue after termination will remain in effect.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">10. Disclaimers and limitation of liability</h2><p className="leading-7 text-slate-300">To the extent permitted by law, ShortsPilot is provided on an “as available” basis without warranties that the service will be uninterrupted, error-free, or compatible with every device or platform. To the extent permitted by law, the service operator will not be liable for indirect, incidental, special, consequential, or punitive losses, or for loss of data, revenue, or opportunities arising from use of the service. Nothing in these Terms excludes liability that cannot legally be excluded.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">11. Changes to these Terms</h2><p className="leading-7 text-slate-300">We may update these Terms from time to time. The updated Terms will be posted on this page with a revised “Last updated” date. Your continued use of ShortsPilot after an update means you accept the updated Terms, to the extent permitted by law.</p></section>
+        <section className="space-y-2"><h2 className="text-xl font-bold">12. Contact</h2><p className="leading-7 text-slate-300">For questions about these Terms or ShortsPilot, contact <a className="text-cyan-300 underline" href="mailto:omvidhate30@gmail.com">omvidhate30@gmail.com</a>.</p></section>
+      </article>
+    </main>
+  );
+}
+
 export default function App() {
   const [googleUser, setGoogleUser] = useState(() => {
     try {
@@ -2159,7 +2185,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [tier, setTier] = useState('free');
   const [videoQueue, setVideoQueue] = useState([]);
-  const [shortsStatusTab, setShortsStatusTab] = useState('error');
 
   const [clipSplitCount, setClipSplitCount] = useState(3);
   const [isSplitterModalOpen, setIsSplitterModalOpen] = useState(false);
@@ -2180,22 +2205,6 @@ export default function App() {
   });
 
   const [autoPublishStatus, setAutoPublishStatus] = useState('');
-
-  const shortsQueueGroups = useMemo(() => {
-    const successful = videoQueue.filter((clip) => Boolean(clip.youtubeVideoId));
-    const errors = videoQueue.filter((clip) =>
-      !clip.youtubeVideoId &&
-      (Boolean(clip.uploadError) || String(clip.status || '').toLowerCase().includes('not uploaded'))
-    );
-    const scheduled = videoQueue.filter((clip) =>
-      !clip.youtubeVideoId &&
-      !clip.uploadError &&
-      !String(clip.status || '').toLowerCase().includes('not uploaded')
-    );
-    return { error: errors, scheduled, successful };
-  }, [videoQueue]);
-
-  const visibleShortsQueue = shortsQueueGroups[shortsStatusTab] || [];
   const [manualPostMode, setManualPostMode] = useState(false);
 
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -3006,38 +3015,20 @@ export default function App() {
       return;
     }
     setLoginError('');
-    setAutoPublishStatus('Preparing Shorts...');
+    setAutoPublishStatus('Preparing Shorts and assigning the next available upload times...');
 
-    let batchSchedules = [];
-    try {
-      // Manual-post clips do not need a reserved future slot.
-      if (manualPostMode) {
-        batchSchedules = files.map(() => ({ scheduledAt: null, slotLabel: 'Manual post' }));
-      } else {
-        const nowMs = Date.now();
-        const reservedScheduleTimes = videoQueue
-          .filter((clip) => !clip.youtubeVideoId && clip.scheduledAt)
-          .map((clip) => clip.scheduledAt)
-          .filter((value) => {
-            const timestamp = new Date(value).getTime();
-            return Number.isFinite(timestamp) && timestamp > nowMs;
-          });
-        batchSchedules = files.map(() => {
-          const nextSchedule = getNextAvailableSchedule(reservedScheduleTimes);
-          reservedScheduleTimes.push(nextSchedule.scheduledAt);
-          return nextSchedule;
-        });
-      }
-    } catch (scheduleError) {
-      setLoginError(scheduleError?.message || 'Could not assign upload times. Please try again.');
-      setAutoPublishStatus('');
-      return;
-    }
+    const reservedScheduleTimes = videoQueue
+      .filter((clip) => !clip.youtubeVideoId && clip.scheduledAt)
+      .map((clip) => clip.scheduledAt);
+    const batchSchedules = files.map(() => {
+      const nextSchedule = getNextAvailableSchedule(reservedScheduleTimes);
+      reservedScheduleTimes.push(nextSchedule.scheduledAt);
+      return nextSchedule;
+    });
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const { slotLabel, scheduledAt } = batchSchedules[i];
-      setAutoPublishStatus(`Preparing Short ${i + 1}/${files.length}: reading video details...`);
       const detectedTopic = detectTopicFromFile(file.name);
       const meta = await readVideoMetadata(file);
       let shortBlob;
@@ -3129,7 +3120,6 @@ export default function App() {
 
       setVideoQueue((prev) => [readyClip, ...prev]);
       await idbSaveClip(readyClip, activeAccountEmail);
-      setAutoPublishStatus(`Short ${i + 1}/${files.length} prepared • ${manualPostMode ? 'Ready for manual upload' : `scheduled for ${slotLabel}`}`);
     }
     setAutoPublishStatus('');
   };
@@ -3488,10 +3478,10 @@ const loggedTxn = {
   const currentWatermark = FIXED_BRAND_WATERMARK;
   const safeAdUrl = sanitizeMediaUrl(globalConfig.adClickUrl) || 'https://www.shortspilot.in';
 
-  // Serve the public privacy page without mounting the app dashboard UI.
-  if (window.location.pathname.replace(/\/+$/, '') === '/privacy') {
-    return <PrivacyPolicyPage />;
-  }
+  // Serve public legal pages without mounting the app dashboard UI.
+  const publicPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (publicPath === '/privacy') return <PrivacyPolicyPage />;
+  if (publicPath === '/terms') return <TermsOfServicePage />;
 
   if (!isAdminOpen && (globalConfig?.maintenanceMode || isCurrentUserBlocked)) {
     return (
@@ -3718,21 +3708,8 @@ const loggedTxn = {
                   </div>
 
                   {autoPublishStatus && (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/50 text-cyan-100 text-xs font-bold space-y-2.5 shadow-[0_0_22px_rgba(34,211,238,0.16)]"
-                    >
-                      <div className="flex items-center justify-center gap-2 text-center">
-                        <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-pulse shrink-0" />
-                        <span>{autoPublishStatus}</span>
-                      </div>
-                      <div className="h-2.5 w-full rounded-full bg-slate-950/80 overflow-hidden border border-cyan-300/20">
-                        <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-400 via-blue-400 to-fuchsia-400 animate-pulse" />
-                      </div>
-                      <div className="text-[10px] text-cyan-200/80 text-center">
-                        Upload / processing in progress — keep this page open
-                      </div>
+                    <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-bold text-center animate-pulse">
+                      {autoPublishStatus}
                     </div>
                   )}
 
@@ -3990,53 +3967,8 @@ const loggedTxn = {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'error', label: 'Error', count: shortsQueueGroups.error.length, tone: 'rose' },
-                    { id: 'scheduled', label: 'Scheduled', count: shortsQueueGroups.scheduled.length, tone: 'amber' },
-                    { id: 'successful', label: 'Successful Upload', count: shortsQueueGroups.successful.length, tone: 'emerald' }
-                  ].map((tab) => {
-                    const selected = shortsStatusTab === tab.id;
-                    const toneClasses = {
-                      rose: selected ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-rose-500/25 bg-rose-500/5 text-rose-300',
-                      amber: selected ? 'border-amber-400 bg-amber-500/20 text-amber-100' : 'border-amber-500/25 bg-amber-500/5 text-amber-300',
-                      emerald: selected ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100' : 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
-                    };
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setShortsStatusTab(tab.id)}
-                        aria-pressed={selected}
-                        className={`min-w-0 flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[10px] sm:text-[11px] font-bold transition ${toneClasses[tab.tone]} ${selected ? 'shadow-[0_0_10px_rgba(255,255,255,0.06)]' : ''}`}
-                      >
-                        <span className="truncate">{tab.label}</span>
-                        <span className="shrink-0 rounded-full bg-black/20 px-1.5 py-0.5 text-[9px] leading-none font-extrabold">{tab.count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {visibleShortsQueue.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-purple-400/30 bg-[#100a20] px-4 py-7 text-center space-y-1.5">
-                    <div className="text-sm font-extrabold text-white">
-                      {shortsStatusTab === 'error'
-                        ? 'No upload errors'
-                        : shortsStatusTab === 'scheduled'
-                          ? 'No scheduled Shorts'
-                          : 'No successful uploads yet'}
-                    </div>
-                    <p className="text-[10px] text-slate-400">
-                      {shortsStatusTab === 'error'
-                        ? 'Failed uploads will appear here with a retry option.'
-                        : shortsStatusTab === 'scheduled'
-                          ? 'Shorts waiting for their publishing slot will appear here.'
-                          : 'Published YouTube Shorts will appear here.'}
-                    </p>
-                  </div>
-                ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
-                  {visibleShortsQueue.slice(0, 6).map((clip) => (
+                  {videoQueue.slice(0, 6).map((clip) => (
                     <div
                       key={clip.id}
                       className="p-3.5 rounded-2xl bg-[#120c24] border border-purple-500/35 space-y-2"
@@ -4134,7 +4066,6 @@ const loggedTxn = {
                     </div>
                   ))}
                 </div>
-                )}
               </div>
 
               <footer className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 border-t border-white/10">
@@ -5914,5 +5845,3 @@ const SHORTS_SAFE_MAX_SECONDS = 178;
     </div>
   );
 }
-
-        
