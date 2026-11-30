@@ -358,10 +358,10 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
         const duration = Number.isFinite(video.duration) ? video.duration : 0;
         const from = Math.max(0, Math.min(Number(startSec) || 0, Math.max(0, duration - 0.1)));
         const requestedEnd =
-          endSec == null ? Math.min(duration, from + 180) : Math.min(duration, Number(endSec));
-        const to = Math.min(requestedEnd, from + 180);
+          endSec == null ? Math.min(duration, from + SHORTS_SAFE_MAX_SECONDS) : Math.min(duration, Number(endSec));
+        const to = Math.min(requestedEnd, from + SHORTS_SAFE_MAX_SECONDS);
         if (!duration || to <= from) throw new Error('The video duration is invalid.');
-        if (to - from > 180) throw new Error('A Short cannot be longer than 3 minutes.');
+        if (to - from > SHORTS_SAFE_MAX_SECONDS) throw new Error('A Short cannot be longer than 3 minutes.');
         const canvas = document.createElement('canvas');
         canvas.width = 720;
         canvas.height = 1280;
@@ -384,10 +384,16 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           sourceStream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
           combinedStream = canvasStream;
         }
-        const mimeType =
-          ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) =>
-            MediaRecorder.isTypeSupported(type)
-          ) || '';
+        const supportedTypes = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp9,opus',
+          'video/webm'
+        ];
+        const mimeType = supportedTypes.find((type) => {
+          try { return MediaRecorder.isTypeSupported(type); } catch { return false; }
+        }) || '';
         recorder = new MediaRecorder(combinedStream, mimeType ? { mimeType } : undefined);
         const chunks = [];
         recorder.ondataavailable = (event) => {
@@ -634,7 +640,7 @@ const requestGeminiMetadata = async (file) => {
 };
 
 const requestGeminiHighlights = async ({ file, count, topic }) => {
-  const sampled = await sampleVideoFramesForAI(file, 24);
+  const sampled = await sampleVideoFramesForAI(file, 12);
   const response = await fetch('/api/analyze-highlights', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -2353,7 +2359,7 @@ export default function App() {
 
       try {
         let media = await readVideoMetadataStrict(fileBlob);
-        if (media.duration > 180) {
+        if (media.duration > SHORTS_SAFE_MAX_SECONDS) {
           return {
             uploaded: false,
             videoId: '',
@@ -2374,7 +2380,7 @@ export default function App() {
             error: `Short format verification failed (${media.width}x${media.height}). Upload was stopped.`,
           };
         }
-        if (media.duration > 180) {
+        if (media.duration > SHORTS_SAFE_MAX_SECONDS) {
           return {
             uploaded: false,
             videoId: '',
@@ -2926,20 +2932,26 @@ export default function App() {
 
         shortBlob = isAlreadyVerticalShort
           ? file
-          : await createVerticalShortBlob(file, 0, Math.min(meta.duration, 180));
+          : await createVerticalShortBlob(file, 0, Math.min(meta.duration, SHORTS_SAFE_MAX_SECONDS));
       } catch (conversionError) {
         setLoginError(`Video conversion failed: ${conversionError?.message || 'Unknown error'}`);
         continue;
       }
-      const durLabel = formatClockTime(Math.min(meta.duration, 180));
+      const durLabel = formatClockTime(Math.min(meta.duration, SHORTS_SAFE_MAX_SECONDS));
       const watermark = FIXED_BRAND_WATERMARK;
       setAutoPublishStatus(`ShortsPilot AI is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
         videoMetadata = await requestGeminiMetadata(file);
       } catch (metadataError) {
-        setLoginError(`ShortsPilot AI analysis failed: ${metadataError.message}. Check GROQ_API_KEY and GROQ_VISION_MODEL in Vercel, then upload again.`);
-        continue;
+        const fallbackTitle = `${detectedTopic} | YouTube Short`;
+        videoMetadata = {
+          title: fallbackTitle.slice(0, 90),
+          description: `Watch this ${detectedTopic} short. Subscribe for more videos.`,
+          hashtags: '#Shorts #YouTubeShorts #ShortsPilot',
+          thumbnailHook: 'WATCH THIS!'
+        };
+        setLoginError(`AI metadata is temporarily unavailable. A basic title and hashtags were used instead. Details: ${metadataError?.message || 'AI service unavailable'}`);
       }
       const hookLabel = videoMetadata.thumbnailHook || videoMetadata.title;
       const baseMeta = buildClipPackage(detectedTopic, i, '', watermark, durLabel, hookLabel);
@@ -2949,14 +2961,19 @@ export default function App() {
         description: [videoMetadata.description, videoMetadata.hashtags].filter(Boolean).join('\n\n'),
         hashtags: videoMetadata.hashtags
       };
-      const thumb = await generateThumbnailBlob({
-        hookText: hookLabel,
-        subText: videoMetadata.title,
-        watermarkText: watermark,
-        palette: selectedThumbConcept?.palette,
-        videoBlob: shortBlob,
-        seekSec: 2
-      });
+      let thumb;
+      try {
+        thumb = await generateThumbnailBlob({
+          hookText: hookLabel,
+          subText: videoMetadata.title,
+          watermarkText: watermark,
+          palette: selectedThumbConcept?.palette,
+          videoBlob: shortBlob,
+          seekSec: 2
+        });
+      } catch {
+        thumb = { blob: null, dataUrl: '' };
+      }
       const objectUrl = URL.createObjectURL(shortBlob);
 
       let clipStatus = manualPostMode
@@ -3031,7 +3048,7 @@ export default function App() {
             clip.startSec >= 0 &&
             clip.endSec <= totalDur &&
             clip.endSec - clip.startSec >= 3 &&
-            clip.endSec - clip.startSec <= 180
+            clip.endSec - clip.startSec <= SHORTS_SAFE_MAX_SECONDS
           );
 
         if (!hasValidHighlights) {
@@ -3041,7 +3058,7 @@ export default function App() {
         // Keep the cutter usable during temporary AI outages/rate limits.
         // Create equal-duration segments from the source video instead.
         usedEqualLengthFallback = true;
-        const clipLength = Math.min(180, totalDur / count);
+        const clipLength = Math.min(SHORTS_SAFE_MAX_SECONDS, totalDur / count);
         if (clipLength < 3) {
           throw new Error(
             `AI highlight analysis is temporarily unavailable (${aiError?.message || 'unknown error'}), and the video is too short to create ${count} clips of at least 3 seconds.`
@@ -3072,7 +3089,7 @@ export default function App() {
         const startSec = Math.max(0, Math.min(totalDur - 1, highlight.startSec));
         const endSec = Math.min(totalDur, highlight.endSec);
         const clipLength = endSec - startSec;
-        if (clipLength < 3 || clipLength > 180) {
+        if (clipLength < 3 || clipLength > SHORTS_SAFE_MAX_SECONDS) {
           throw new Error(
             `AI clip ${i + 1} has an invalid duration (${Math.round(clipLength)} seconds).`
           );
@@ -5216,6 +5233,8 @@ const loggedTxn = {
                   <div className="p-4 rounded-2xl bg-[#120d24] border border-amber-400/30 space-y-2">
                     <div className="font-bold text-amber-300">Payments & Revenue Records</div>
                     <p className="text-slate-400">Showing payment/transaction records returned by Firebase. Revenue totals are not estimated from incomplete records.</p>
+
+const SHORTS_SAFE_MAX_SECONDS = 178;
                     <div className="text-lg font-black text-white">{transactions.length} transaction records loaded</div>
                   </div>
                 )}
