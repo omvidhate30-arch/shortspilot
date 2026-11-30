@@ -341,9 +341,11 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
     video.preload = 'auto';
     let recorder;
     let rafId;
+    let conversionTimeoutId;
     let finished = false;
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
+      if (conversionTimeoutId) clearTimeout(conversionTimeoutId);
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -462,6 +464,11 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           rafId = requestAnimationFrame(drawFrame);
         };
         recorder.start(250);
+        // A 30-second clip should normally finish shortly after real-time playback.
+        // Fail clearly instead of leaving the UI stuck forever if the browser stalls.
+        conversionTimeoutId = setTimeout(() => {
+          fail(new Error('Video cutting timed out. Please try a smaller MP4 (H.264) file or another browser tab with less load.'));
+        }, 90000);
         await video.play();
         drawFrame();
       } catch (err) {
@@ -1477,7 +1484,7 @@ const GoogleVerificationGuideModal = React.memo(
           <p className="text-center text-[11px] text-slate-400">
             By continuing, you acknowledge our{' '}
             <a
-              href="https://www.shortspilot.in/privacy.html"
+              href="https://shortspilot.in/privacy.html"
               target="_blank"
               rel="noopener noreferrer"
               className="text-cyan-300 hover:underline font-semibold"
@@ -3249,7 +3256,7 @@ export default function App() {
           );
         }
 
-        setAutoPublishStatus(`Cutting clip ${i + 1}/${count} and generating its thumbnail...`);
+        setAutoPublishStatus(`Cutting clip ${i + 1}/${count} of ${highlights.length} (maximum 30 seconds)...`);
         const slotLabel = getNextSlotLabel(videoQueue.length + i);
         const durLabel = formatClockTime(clipLength);
         const timeRangeLabel = `${formatClockTime(startSec)}–${formatClockTime(endSec)}`;
@@ -3263,9 +3270,10 @@ export default function App() {
           highlight.thumbnailHook || defaultHook
         );
         const segmentBlob = await createVerticalShortBlob(file, startSec, endSec);
+        setAutoPublishStatus(`Clip ${i + 1}/${highlights.length} cut successfully. Creating title, description and hashtags...`);
         let segmentMetadata;
         try {
-          setAutoPublishStatus(`ShortsPilot AI is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
+          setAutoPublishStatus(`AI metadata: clip ${i + 1}/${highlights.length}...`);
           segmentMetadata = await requestGeminiMetadata(segmentBlob);
         } catch (metadataError) {
           // Metadata generation is optional: do not discard a successfully cut clip
@@ -3288,6 +3296,7 @@ export default function App() {
           thumbnailHook: segmentMetadata.thumbnailHook || segmentMetadata.title
         };
 
+        setAutoPublishStatus(`Generating thumbnail for clip ${i + 1}/${highlights.length}...`);
         const thumb = await generateThumbnailBlob({
           hookText: aiMeta.thumbnailHook,
           subText: segmentMetadata.title || detectedTopic,
@@ -3342,6 +3351,7 @@ export default function App() {
           }
         }
 
+        setAutoPublishStatus(`Thumbnail ready for clip ${i + 1}/${highlights.length}. Saving clip...`);
         const clipItem = {
           id: `${Date.now()}-${Math.random()}-${i}`,
           ownerEmail: activeAccountEmail,
@@ -3369,6 +3379,7 @@ export default function App() {
         };
         generated.push(clipItem);
         await idbSaveClip(clipItem, activeAccountEmail);
+        setAutoPublishStatus(`Clip ${i + 1}/${highlights.length} saved successfully.`);
       }
 
       setVideoQueue((prev) => [...generated, ...prev]);
@@ -4182,7 +4193,7 @@ const loggedTxn = {
                 <span>{FIXED_BRAND_WATERMARK}</span>
                 <div className="flex flex-wrap items-center gap-3">
                   <a
-                    href="https://www.shortspilot.in/privacy.html"
+                    href="https://shortspilot.in/privacy.html"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-cyan-300 hover:underline font-bold"
