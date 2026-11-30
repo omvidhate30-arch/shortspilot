@@ -40,8 +40,8 @@ const DEFAULT_FIREBASE_URL = 'https://shortspilot-live-default-rtdb.firebaseio.c
 // Replace this placeholder with the owner's exact Google account before deployment.
 const OWNER_ADMIN_EMAIL = 'omvidhate30@gmail.com';
 const FIXED_BRAND_WATERMARK = 'Create by shortspilot.ai.in';
-// YouTube Shorts duration guard (178 seconds leaves a small safety margin).
-const SHORTS_SAFE_MAX_SECONDS = 178;
+// User-requested clip duration cap: every generated/uploaded clip is limited to 30 seconds.
+const SHORTS_SAFE_MAX_SECONDS = 30;
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
   '801917804614-9spn1qcm6fthoiro05tdqpisjt51u5d3.apps.googleusercontent.com';
@@ -367,7 +367,7 @@ const createVerticalShortBlob = (file, startSec = 0, endSec = null) =>
           endSec == null ? Math.min(duration, from + SHORTS_SAFE_MAX_SECONDS) : Math.min(duration, Number(endSec));
         const to = Math.min(requestedEnd, from + SHORTS_SAFE_MAX_SECONDS);
         if (!duration || to <= from) throw new Error('The video duration is invalid.');
-        if (to - from > SHORTS_SAFE_MAX_SECONDS) throw new Error('A Short cannot be longer than 3 minutes.');
+        if (to - from > SHORTS_SAFE_MAX_SECONDS) throw new Error('A clip cannot be longer than 30 seconds.');
         const canvas = document.createElement('canvas');
         canvas.width = 720;
         canvas.height = 1280;
@@ -1477,7 +1477,7 @@ const GoogleVerificationGuideModal = React.memo(
           <p className="text-center text-[11px] text-slate-400">
             By continuing, you acknowledge our{' '}
             <a
-              href="https://www.shortspilot.in/privacy.html"
+              href="https://shortspilot.in/privacy.html"
               target="_blank"
               rel="noopener noreferrer"
               className="text-cyan-300 hover:underline font-semibold"
@@ -2498,7 +2498,7 @@ export default function App() {
             uploaded: false,
             videoId: '',
             error:
-              'A YouTube Short cannot be longer than 3 minutes. Split the video into shorter clips.'
+              'A clip cannot be longer than 30 seconds. Split the source video into shorter clips.'
           };
         }
         const ratio = media.width / media.height;
@@ -2518,7 +2518,7 @@ export default function App() {
           return {
             uploaded: false,
             videoId: '',
-            error: 'The converted video is longer than 3 minutes.'
+            error: 'The converted clip is longer than 30 seconds.'
           };
         }
       } catch (mediaError) {
@@ -3080,7 +3080,8 @@ export default function App() {
         const isAlreadyVerticalShort =
           Number.isFinite(sourceRatio) &&
           meta.height > meta.width &&
-          Math.abs(sourceRatio - 9 / 16) <= 0.025;
+          Math.abs(sourceRatio - 9 / 16) <= 0.025 &&
+          Number(meta.duration) <= SHORTS_SAFE_MAX_SECONDS;
 
         shortBlob = isAlreadyVerticalShort
           ? file
@@ -4181,7 +4182,7 @@ const loggedTxn = {
                 <span>{FIXED_BRAND_WATERMARK}</span>
                 <div className="flex flex-wrap items-center gap-3">
                   <a
-                    href="https://www.shortspilot.in/privacy.html"
+                    href="https://shortspilot.in/privacy.html"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-cyan-300 hover:underline font-bold"
@@ -5953,5 +5954,3 @@ const loggedTxn = {
     </div>
   );
 }
-
-  
