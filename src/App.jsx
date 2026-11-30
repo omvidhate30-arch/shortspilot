@@ -2448,15 +2448,49 @@ export default function App() {
         return;
       }
       setLoginError('');
-      setAutoPublishStatus(`Uploading Short to YouTube: ${clip.title}...`);
+      let ytRes = { uploaded: false, videoId: '', error: 'Upload failed' };
+      const maxAttempts = 4;
 
-      setVideoQueue((prev) =>
-        prev.map((item) =>
-          item.id === clip.id ? { ...item, status: 'Uploading Short...' } : item
-        )
-      );
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        setAutoPublishStatus(
+          attempt === 1
+            ? `Uploading Short to YouTube: ${clip.title}...`
+            : `ShortsPilot is retrying YouTube upload (${attempt}/${maxAttempts})...`
+        );
 
-      const ytRes = await uploadClipToYouTube(clip);
+        setVideoQueue((prev) =>
+          prev.map((item) =>
+            item.id === clip.id
+              ? {
+                  ...item,
+                  uploadAttemptCount: attempt,
+                  uploadError: '',
+                  status: attempt === 1
+                    ? 'Uploading Short...'
+                    : `Retrying YouTube Upload (${attempt}/${maxAttempts})...`
+                }
+              : item
+          )
+        );
+
+        try {
+          ytRes = await uploadClipToYouTube(clip);
+        } catch (uploadException) {
+          ytRes = {
+            uploaded: false,
+            videoId: '',
+            error: uploadException?.message || 'YouTube upload network error'
+          };
+        }
+
+        if (ytRes.uploaded && ytRes.videoId) break;
+
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, 1500 * (2 ** (attempt - 1)))
+          );
+        }
+      }
 
       setVideoQueue((prev) =>
         prev.map((item) => {
@@ -2466,19 +2500,23 @@ export default function App() {
               ...item,
               youtubeVideoId: ytRes.videoId,
               uploadError: '',
+              uploadAttemptCount: 0,
               status: `Uploaded SHORT (${ytRes.videoId}) ✅`
             };
           }
           return {
             ...item,
-            uploadError: ytRes.error || 'Upload failed',
-            status: `Not Uploaded: ${ytRes.error || 'Failed'}`
+            uploadAttemptCount: maxAttempts,
+            uploadError: ytRes.error || 'Upload failed after 4 attempts',
+            status: `Not Uploaded after ${maxAttempts} attempts: ${ytRes.error || 'Failed'}`
           };
         })
       );
 
       if (!ytRes.uploaded) {
-        setLoginError(`YouTube Upload Error: ${ytRes.error || 'Upload failed'}`);
+        setLoginError(
+          `YouTube upload failed after ${maxAttempts} attempts: ${ytRes.error || 'Upload failed'}`
+        );
       }
 
       setAutoPublishStatus('');
@@ -2992,19 +3030,39 @@ export default function App() {
         let uploadError = '';
 
         if (!manualPostMode && !globalConfig?.globalEmergencyStop && globalConfig?.ytAutoUploadActive !== false && i < 4) {
-          const ytRes = await uploadClipToYouTube({
-            ...aiMeta,
-            mediaFormat: 'short',
-            blob: segmentBlob,
-            thumbnailBlob: thumb.blob
-          });
+          let ytRes = { uploaded: false, videoId: '', error: 'Upload failed' };
+          for (let attempt = 1; attempt <= 4; attempt += 1) {
+            setAutoPublishStatus(
+              `ShortsPilot is uploading AI clip ${i + 1}/${highlights.length} (attempt ${attempt}/4)...`
+            );
+            try {
+              ytRes = await uploadClipToYouTube({
+                ...aiMeta,
+                mediaFormat: 'short',
+                blob: segmentBlob,
+                thumbnailBlob: thumb.blob
+              });
+            } catch (uploadException) {
+              ytRes = {
+                uploaded: false,
+                videoId: '',
+                error: uploadException?.message || 'YouTube upload network error'
+              };
+            }
+            if (ytRes.uploaded && ytRes.videoId) break;
+            if (attempt < 4) {
+              await new Promise((resolve) =>
+                setTimeout(resolve, 1500 * (2 ** (attempt - 1)))
+              );
+            }
+          }
           if (ytRes.uploaded && ytRes.videoId) {
             youtubeVideoId = ytRes.videoId;
             clipStatus = `Uploaded SHORT (${youtubeVideoId}) • ${slotLabel} ✅`;
           } else {
-            uploadError = ytRes.error || 'Token missing';
-            clipStatus = `Not Uploaded (${slotLabel}): ${uploadError}`;
-            setLoginError(`YouTube upload failed: ${uploadError}`);
+            uploadError = ytRes.error || 'Upload failed after 4 attempts';
+            clipStatus = `Not Uploaded after 4 attempts (${slotLabel}): ${uploadError}`;
+            setLoginError(`YouTube upload failed after 4 attempts: ${uploadError}`);
           }
         }
 
@@ -3024,6 +3082,7 @@ export default function App() {
           slotLabel,
           youtubeVideoId,
           uploadError,
+          uploadAttemptCount: uploadError ? 4 : 0,
           status: clipStatus,
           hookScore: aiMeta.hookScore,
           duration: durLabel,
@@ -3703,7 +3762,7 @@ const loggedTxn = {
                           {clip.uploadError}
                         </div>
                       )}
-                      {!clip.youtubeVideoId && (
+                      {!clip.youtubeVideoId && Number(clip.uploadAttemptCount || 0) >= 4 && clip.uploadError && String(clip.status || '').toLowerCase().includes('not uploaded') && (
                         <button
                           type="button"
                           onClick={() =>
@@ -3885,7 +3944,7 @@ const loggedTxn = {
                           {clip.uploadError}
                         </div>
                       )}
-                      {!clip.youtubeVideoId && (
+                      {!clip.youtubeVideoId && Number(clip.uploadAttemptCount || 0) >= 4 && clip.uploadError && String(clip.status || '').toLowerCase().includes('not uploaded') && (
                         <button
                           type="button"
                           onClick={() => handleRetryYouTubeUpload(clip)}
