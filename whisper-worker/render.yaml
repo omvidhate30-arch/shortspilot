@@ -1,0 +1,22 @@
+
+services:
+  - type: web
+    name: shortspilot-whisper
+    runtime: docker
+    dockerfilePath: ./whisper-worker/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: WHISPER_MODEL
+        value: small
+      - key: WHISPER_DEVICE
+        value: cpu
+      - key: WHISPER_COMPUTE_TYPE
+        value: int8
+      - key: MAX_UPLOAD_BYTES
+        value: "314572800"
+      - key: RATE_LIMIT_PER_HOUR
+        value: "8"
+      - key: ALLOWED_ORIGINS
+        value: https://shortspilot.in,https://www.shortspilot.in
