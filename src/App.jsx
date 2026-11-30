@@ -1615,18 +1615,9 @@ const DesktopSidebar = React.memo(
   }) => (
     <aside className="hidden lg:flex flex-col justify-between w-64 shrink-0 bg-[#090614] border-r border-purple-500/20 p-5 sticky top-0 h-screen z-30">
       <div className="space-y-5">
-        <div onClick={() => onSelectTab('home')} className="flex items-center gap-2.5 cursor-pointer">
-          <div className="w-10 h-10 rounded-2xl bg-[#140d2a] border border-pink-500/40 flex items-center justify-center shadow-lg">
-            <Sparkles className="w-5 h-5 text-pink-400" />
-          </div>
-          <div>
-            <div className="flex items-center text-lg font-extrabold tracking-tight leading-none">
-              <span className="text-white">Shorts</span>
-              <span className="text-pink-400">Pilot AI</span>
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium mt-1">shortspilot.in • PC Studio</p>
-          </div>
-        </div>
+        <button type="button" onClick={() => onSelectTab('home')} aria-label="ShortsPilot home" className="flex items-center w-full cursor-pointer text-left">
+          <img src="/shortspilot-logo.png" alt="ShortsPilot.in" className="w-full max-w-[210px] h-[76px] object-contain object-left" />
+        </button>
 
         <div
           onClick={() => (!isGoogleConnected ? onGoogleLogin() : onSelectTab('settings'))}
@@ -1837,20 +1828,9 @@ const TopHeader = React.memo(
         >
           <Menu className="w-6 h-6" />
         </button>
-        <div onClick={onGoHome} className="flex lg:hidden items-center gap-2 cursor-pointer">
-          <div className="w-9 h-9 rounded-2xl bg-[#140d2a] border border-pink-500/40 flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-pink-400" />
-          </div>
-          <div>
-            <div className="flex items-center text-[17px] font-extrabold tracking-tight leading-none">
-              <span className="text-white">Shorts</span>
-              <span className="text-pink-400">Pilot AI</span>
-            </div>
-            <p className="text-[9.5px] text-slate-400 font-medium mt-0.5">
-              Developed by shortspilot.in
-            </p>
-          </div>
-        </div>
+        <button type="button" onClick={onGoHome} aria-label="ShortsPilot home" className="flex items-center cursor-pointer">
+          <img src="/shortspilot-logo.png" alt="ShortsPilot.in" className="h-11 sm:h-12 w-auto max-w-[190px] object-contain" />
+        </button>
 
         <div className="hidden lg:flex items-center gap-2.5">
           <span
