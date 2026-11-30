@@ -639,7 +639,86 @@ const requestGeminiMetadata = async (file) => {
   };
 };
 
+const requestWhisperTranscript = async (file) => {
+  const workerUrl = String(import.meta.env.VITE_WHISPER_WORKER_URL || '').trim().replace(/\/+$/, '');
+  if (!workerUrl) {
+    return {
+      configured: false,
+      text: '',
+      segments: [],
+      warning: 'Whisper worker is not configured. Using visual highlight analysis.'
+    };
+  }
+
+  const formData = new FormData();
+  formData.append('file', file, file.name || 'uploaded-video.mp4');
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15 * 60 * 1000);
+
+  try {
+    const response = await fetch(`${workerUrl}/transcribe`, {
+      method: 'POST',
+      body: formData,
+      signal: controller.signal
+    });
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(payload?.detail || payload?.error || `Whisper worker failed (${response.status})`);
+    }
+
+    if (!Array.isArray(payload.segments) || !payload.segments.length) {
+      return {
+        configured: true,
+        text: String(payload.text || ''),
+        segments: [],
+        language: payload.language || '',
+        warning: 'Whisper did not detect clear speech. Visual analysis will be used.'
+      };
+    }
+
+    return {
+      configured: true,
+      text: String(payload.text || ''),
+      segments: payload.segments.slice(0, 12000).map((segment) => ({
+        start: Math.max(0, Number(segment.start) || 0),
+        end: Math.max(0, Number(segment.end) || 0),
+        text: String(segment.text || '').slice(0, 1000)
+      })),
+      language: String(payload.language || ''),
+      warning: ''
+    };
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error('Whisper transcription timed out. Try a shorter or smaller video.');
+    }
+    throw new Error(error?.message || 'Whisper transcription failed.');
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 const requestGeminiHighlights = async ({ file, count, topic }) => {
+  let whisper = {
+    configured: false,
+    text: '',
+    segments: [],
+    language: '',
+    warning: ''
+  };
+  try {
+    whisper = await requestWhisperTranscript(file);
+  } catch (whisperError) {
+    whisper = {
+      configured: true,
+      text: '',
+      segments: [],
+      language: '',
+      warning: whisperError?.message || 'Whisper is temporarily unavailable.'
+    };
+    console.warn('Whisper transcription unavailable; continuing with visual analysis:', whisper.warning);
+  }
   const sampled = await sampleVideoFramesForAI(file, 12);
   const response = await fetch('/api/analyze-highlights', {
     method: 'POST',
@@ -648,6 +727,9 @@ const requestGeminiHighlights = async ({ file, count, topic }) => {
       duration: sampled.duration,
       requestedClips: count,
       topic: String(topic || 'YouTube Short'),
+      transcriptText: whisper.text,
+      transcriptSegments: whisper.segments,
+      transcriptLanguage: whisper.language,
       frames: sampled.frames.map(frame => ({ dataUrl: `data:image/jpeg;base64,${frame.data}`, timestamp: frame.time }))
     })
   });
@@ -3025,7 +3107,7 @@ export default function App() {
     setIsSplitterModalOpen(false);
     setLoginError('');
     const count = Math.max(1, Math.min(5, Number(clipSplitCount) || 3));
-    setAutoPublishStatus(`ShortsPilot AI is analyzing video highlights (${count} clips)...`);
+    setAutoPublishStatus(`ShortsPilot AI is preparing speech transcription and highlight analysis (${count} clips)...`);
 
     try {
       const detectedTopic = detectTopicFromFile(file.name);
