@@ -3018,18 +3018,51 @@ export default function App() {
       const watermark = FIXED_BRAND_WATERMARK;
       const defaultHook = selectedThumbConcept?.hookText || 'WATCH THIS!';
       let highlights;
+      let usedEqualLengthFallback = false;
 
       try {
         highlights = await requestGeminiHighlights({ file, count, topic: detectedTopic });
-      } catch (aiError) {
-        throw new Error(
-          `AI highlight analysis failed: ${aiError.message}. Equal-length clips were not created automatically. Check the API setup.`
-        );
-      }
+        const hasValidHighlights =
+          Array.isArray(highlights) &&
+          highlights.length === count &&
+          highlights.every((clip) =>
+            Number.isFinite(clip.startSec) &&
+            Number.isFinite(clip.endSec) &&
+            clip.startSec >= 0 &&
+            clip.endSec <= totalDur &&
+            clip.endSec - clip.startSec >= 3 &&
+            clip.endSec - clip.startSec <= 180
+          );
 
-      if (highlights.length !== count) {
-        throw new Error(
-          `AI returned ${highlights.length} valid clips instead of ${count}. Please try again.`
+        if (!hasValidHighlights) {
+          throw new Error('AI returned incomplete or invalid clip timings.');
+        }
+      } catch (aiError) {
+        // Keep the cutter usable during temporary AI outages/rate limits.
+        // Create equal-duration segments from the source video instead.
+        usedEqualLengthFallback = true;
+        const clipLength = Math.min(180, totalDur / count);
+        if (clipLength < 3) {
+          throw new Error(
+            `AI highlight analysis is temporarily unavailable (${aiError?.message || 'unknown error'}), and the video is too short to create ${count} clips of at least 3 seconds.`
+          );
+        }
+
+        const availableTravel = Math.max(0, totalDur - clipLength);
+        highlights = Array.from({ length: count }, (_, index) => {
+          const startSec =
+            count === 1 ? 0 : (availableTravel * index) / (count - 1);
+          return {
+            startSec,
+            endSec: startSec + clipLength,
+            title: `${detectedTopic} • Clip ${index + 1}`,
+            thumbnailHook: defaultHook,
+            description: `Equal-length fallback clip ${index + 1} of ${count}. AI highlight selection was temporarily unavailable.`,
+            hashtags: ''
+          };
+        });
+        setAutoPublishStatus(
+          `AI highlight service is busy. Creating ${count} equal-length clips instead...`
         );
       }
 
@@ -3059,8 +3092,23 @@ export default function App() {
           highlight.thumbnailHook || defaultHook
         );
         const segmentBlob = await createVerticalShortBlob(file, startSec, endSec);
-        setAutoPublishStatus(`ShortsPilot AI is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
-        const segmentMetadata = await requestGeminiMetadata(segmentBlob);
+        let segmentMetadata;
+        try {
+          setAutoPublishStatus(`ShortsPilot AI is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
+          segmentMetadata = await requestGeminiMetadata(segmentBlob);
+        } catch (metadataError) {
+          // Metadata generation is optional: do not discard a successfully cut clip
+          // just because the AI provider is busy or temporarily rate-limited.
+          segmentMetadata = {
+            title: aiMetaBase.title,
+            description: aiMetaBase.description,
+            hashtags: aiMetaBase.hashtags,
+            thumbnailHook: highlight.thumbnailHook || defaultHook
+          };
+          setAutoPublishStatus(
+            `Clip ${i + 1}/${count} is ready. AI metadata is temporarily unavailable; using the built-in title and hashtags.`
+          );
+        }
         const aiMeta = {
           ...aiMetaBase,
           title: segmentMetadata.title,
@@ -3078,9 +3126,11 @@ export default function App() {
           seekSec: Math.min(2, clipLength / 3)
         });
 
-        let clipStatus = manualPostMode
-          ? `AI Cut Ready (SHORT, ${timeRangeLabel}) • ${slotLabel}`
-          : `Scheduled (SHORT) • ${slotLabel}`;
+        let clipStatus = usedEqualLengthFallback
+          ? `Equal-Length Cut Ready (SHORT, ${timeRangeLabel}) • ${slotLabel}`
+          : manualPostMode
+            ? `AI Cut Ready (SHORT, ${timeRangeLabel}) • ${slotLabel}`
+            : `Scheduled (SHORT) • ${slotLabel}`;
         let youtubeVideoId = '';
         let uploadError = '';
 
