@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/privacy", "destination": "/" },
+    { "source": "/privacy/", "destination": "/" },
     { "source": "/(.*)", "destination": "/" }
   ]
 }
