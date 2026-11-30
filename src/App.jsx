@@ -4134,6 +4134,16 @@ const loggedTxn = {
                           {clip.uploadError}
                         </div>
                       )}
+                      {!clip.youtubeVideoId && String(clip.status || '').toLowerCase().includes('manual') && (
+                        <button
+                          type="button"
+                          onClick={() => requireGoogleAuth(() => handleRetryYouTubeUpload(clip), 'Post to YouTube')}
+                          className="w-full py-2 rounded-xl bg-red-600 hover:bg-red-500 border border-red-400/50 text-white text-[11px] font-extrabold cursor-pointer transition flex items-center justify-center gap-2"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-white" />
+                          Post to YouTube Now
+                        </button>
+                      )}
                       {!clip.youtubeVideoId && Number(clip.uploadAttemptCount || 0) >= 4 && clip.uploadError && String(clip.status || '').toLowerCase().includes('not uploaded') && (
                         <button
                           type="button"
@@ -5943,3 +5953,5 @@ const loggedTxn = {
     </div>
   );
 }
+
+  
