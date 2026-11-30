@@ -4008,10 +4008,10 @@ const loggedTxn = {
                         type="button"
                         onClick={() => setShortsStatusTab(tab.id)}
                         aria-pressed={selected}
-                        className={`min-w-0 rounded-xl border px-2 py-2.5 text-[10px] sm:text-xs font-extrabold transition ${toneClasses[tab.tone]} ${selected ? 'shadow-[0_0_16px_rgba(255,255,255,0.08)]' : ''}`}
+                        className={`min-w-0 flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[10px] sm:text-[11px] font-bold transition ${toneClasses[tab.tone]} ${selected ? 'shadow-[0_0_10px_rgba(255,255,255,0.06)]' : ''}`}
                       >
-                        <span className="block truncate">{tab.label}</span>
-                        <span className="mt-1 block text-sm">{tab.count}</span>
+                        <span className="truncate">{tab.label}</span>
+                        <span className="shrink-0 rounded-full bg-black/20 px-1.5 py-0.5 text-[9px] leading-none font-extrabold">{tab.count}</span>
                       </button>
                     );
                   })}
@@ -5914,3 +5914,5 @@ const SHORTS_SAFE_MAX_SECONDS = 178;
     </div>
   );
 }
+
+        
