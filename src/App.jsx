@@ -51,8 +51,8 @@ const IDB_STORE = 'clips';
 const RAZORPAY_MONTHLY_LINK = 'https://rzp.io/rzp/HGuHXE2';
 const RAZORPAY_YEARLY_LINK = 'https://rzp.io/rzp/hoBcHACH';
 // Add your Razorpay offer URLs here once available.
-const RAZORPAY_MONTHLY_OFFER_LINK = '';
-const RAZORPAY_YEARLY_OFFER_LINK = '';
+const RAZORPAY_MONTHLY_OFFER_LINK = 'https://rzp.io/rzp/MwaHJEUU';
+const RAZORPAY_YEARLY_OFFER_LINK = 'https://rzp.io/rzp/uEfZhLC';
 
 const DAILY_AUTO_SLOTS = [
   { hour: 9, minute: 0, label: '09:00 AM' },
