@@ -1425,22 +1425,6 @@ const ClipActionShortcuts = React.memo(
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => onSendThumbAI?.(clip, 'gemini')}
-            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-[10px] font-extrabold cursor-pointer transition"
-          >
-            <span>✨ Gemini Thumb</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSendThumbAI?.(clip, 'chatgpt')}
-            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[10px] font-extrabold cursor-pointer transition"
-          >
-            <span>🤖 ChatGPT Thumb</span>
-          </button>
-        </div>
       </div>
     );
   }
