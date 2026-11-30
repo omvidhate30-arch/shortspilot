@@ -2155,6 +2155,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [tier, setTier] = useState('free');
   const [videoQueue, setVideoQueue] = useState([]);
+  const [shortsStatusTab, setShortsStatusTab] = useState('error');
 
   const [clipSplitCount, setClipSplitCount] = useState(3);
   const [isSplitterModalOpen, setIsSplitterModalOpen] = useState(false);
@@ -2175,6 +2176,22 @@ export default function App() {
   });
 
   const [autoPublishStatus, setAutoPublishStatus] = useState('');
+
+  const shortsQueueGroups = useMemo(() => {
+    const successful = videoQueue.filter((clip) => Boolean(clip.youtubeVideoId));
+    const errors = videoQueue.filter((clip) =>
+      !clip.youtubeVideoId &&
+      (Boolean(clip.uploadError) || String(clip.status || '').toLowerCase().includes('not uploaded'))
+    );
+    const scheduled = videoQueue.filter((clip) =>
+      !clip.youtubeVideoId &&
+      !clip.uploadError &&
+      !String(clip.status || '').toLowerCase().includes('not uploaded')
+    );
+    return { error: errors, scheduled, successful };
+  }, [videoQueue]);
+
+  const visibleShortsQueue = shortsQueueGroups[shortsStatusTab] || [];
   const [manualPostMode, setManualPostMode] = useState(false);
 
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -3678,8 +3695,21 @@ const loggedTxn = {
                   </div>
 
                   {autoPublishStatus && (
-                    <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-bold text-center animate-pulse">
-                      {autoPublishStatus}
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/50 text-cyan-100 text-xs font-bold space-y-2.5 shadow-[0_0_22px_rgba(34,211,238,0.16)]"
+                    >
+                      <div className="flex items-center justify-center gap-2 text-center">
+                        <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-pulse shrink-0" />
+                        <span>{autoPublishStatus}</span>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-slate-950/80 overflow-hidden border border-cyan-300/20">
+                        <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-400 via-blue-400 to-fuchsia-400 animate-pulse" />
+                      </div>
+                      <div className="text-[10px] text-cyan-200/80 text-center">
+                        Upload / processing in progress — keep this page open
+                      </div>
                     </div>
                   )}
 
@@ -3937,8 +3967,53 @@ const loggedTxn = {
                   </button>
                 </div>
 
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'error', label: 'Error', count: shortsQueueGroups.error.length, tone: 'rose' },
+                    { id: 'scheduled', label: 'Scheduled', count: shortsQueueGroups.scheduled.length, tone: 'amber' },
+                    { id: 'successful', label: 'Successful Upload', count: shortsQueueGroups.successful.length, tone: 'emerald' }
+                  ].map((tab) => {
+                    const selected = shortsStatusTab === tab.id;
+                    const toneClasses = {
+                      rose: selected ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-rose-500/25 bg-rose-500/5 text-rose-300',
+                      amber: selected ? 'border-amber-400 bg-amber-500/20 text-amber-100' : 'border-amber-500/25 bg-amber-500/5 text-amber-300',
+                      emerald: selected ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100' : 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
+                    };
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setShortsStatusTab(tab.id)}
+                        aria-pressed={selected}
+                        className={`min-w-0 rounded-xl border px-2 py-2.5 text-[10px] sm:text-xs font-extrabold transition ${toneClasses[tab.tone]} ${selected ? 'shadow-[0_0_16px_rgba(255,255,255,0.08)]' : ''}`}
+                      >
+                        <span className="block truncate">{tab.label}</span>
+                        <span className="mt-1 block text-sm">{tab.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {visibleShortsQueue.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-purple-400/30 bg-[#100a20] px-4 py-7 text-center space-y-1.5">
+                    <div className="text-sm font-extrabold text-white">
+                      {shortsStatusTab === 'error'
+                        ? 'No upload errors'
+                        : shortsStatusTab === 'scheduled'
+                          ? 'No scheduled Shorts'
+                          : 'No successful uploads yet'}
+                    </div>
+                    <p className="text-[10px] text-slate-400">
+                      {shortsStatusTab === 'error'
+                        ? 'Failed uploads will appear here with a retry option.'
+                        : shortsStatusTab === 'scheduled'
+                          ? 'Shorts waiting for their publishing slot will appear here.'
+                          : 'Published YouTube Shorts will appear here.'}
+                    </p>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
-                  {videoQueue.slice(0, 6).map((clip) => (
+                  {visibleShortsQueue.slice(0, 6).map((clip) => (
                     <div
                       key={clip.id}
                       className="p-3.5 rounded-2xl bg-[#120c24] border border-purple-500/35 space-y-2"
@@ -4036,6 +4111,7 @@ const loggedTxn = {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
 
               <footer className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 border-t border-white/10">
