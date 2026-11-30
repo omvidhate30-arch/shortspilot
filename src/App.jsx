@@ -51,8 +51,8 @@ const IDB_STORE = 'clips';
 const RAZORPAY_MONTHLY_LINK = 'https://rzp.io/rzp/HGuHXE2';
 const RAZORPAY_YEARLY_LINK = 'https://rzp.io/rzp/hoBcHACH';
 // Add your Razorpay offer URLs here once available.
-const RAZORPAY_MONTHLY_OFFER_LINK = 'https://rzp.io/rzp/MwaHJEUU';
-const RAZORPAY_YEARLY_OFFER_LINK = 'https://rzp.io/rzp/uEfZhLC';
+const RAZORPAY_MONTHLY_OFFER_LINK = '';
+const RAZORPAY_YEARLY_OFFER_LINK = '';
 
 const DAILY_AUTO_SLOTS = [
   { hour: 9, minute: 0, label: '09:00 AM' },
@@ -1951,6 +1951,8 @@ export default function App() {
   );
   const activeAccountEmail = getActiveAccountKey(googleUser);
   const [referralCopied, setReferralCopied] = useState(false);
+  const [referralRecords, setReferralRecords] = useState([]);
+  const [referralPlanRecords, setReferralPlanRecords] = useState({});
   const referralSeed = String(googleUser?.sub || googleUser?.id || googleUser?.email || 'guest').toLowerCase();
   const referralHash = Array.from(referralSeed).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 7);
   const referralCode = `SP${referralHash.toString(36).toUpperCase()}`;
@@ -2132,6 +2134,42 @@ export default function App() {
   const splitterInputRef = useRef(null);
 
   const dbBase = (liveDbUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/$/, '');
+
+  // Read referral activity and current plan records from Firebase.
+  // The backend/payment integration must write /referrals entries for this list to populate.
+  useEffect(() => {
+    if (activeTab !== 'referrals' || !googleUser?.email || !dbBase) return;
+    let cancelled = false;
+    const loadReferralActivity = async () => {
+      try {
+        const [referralsRes, plansRes] = await Promise.all([
+          fetch(`${dbBase}/referrals.json`),
+          fetch(`${dbBase}/userPlans.json`)
+        ]);
+        if (!referralsRes.ok || !plansRes.ok) return;
+        const [referralsData, plansData] = await Promise.all([
+          referralsRes.json(),
+          plansRes.json()
+        ]);
+        if (cancelled) return;
+        const rows = referralsData && typeof referralsData === 'object'
+          ? Object.entries(referralsData).map(([key, value]) => ({ id: key, ...(value || {}) }))
+          : [];
+        const myEmail = String(googleUser.email).trim().toLowerCase();
+        const mine = rows.filter((item) =>
+          String(item.referrerCode || item.referralCode || '').trim().toUpperCase() === referralCode ||
+          String(item.referrerEmail || '').trim().toLowerCase() === myEmail
+        );
+        setReferralRecords(mine);
+        setReferralPlanRecords(plansData && typeof plansData === 'object' ? plansData : {});
+      } catch (error) {
+        console.warn('Referral activity could not be loaded:', error);
+      }
+    };
+    loadReferralActivity();
+    return () => { cancelled = true; };
+  }, [activeTab, googleUser?.email, referralCode, dbBase]);
+
 
   const isCurrentUserBlocked = useMemo(() => {
     const em = String(googleUser?.email || '').trim().toLowerCase();
@@ -3864,7 +3902,51 @@ const loggedTxn = {
                   <div className="p-4 rounded-2xl bg-black/25 border border-emerald-300/25"><p className="text-xs text-slate-300">When your friend buys the ₹1,499 plan</p><p className="text-2xl font-black text-emerald-300 mt-1">2 months free</p></div>
                 </div>
                 <div className="p-3 rounded-xl bg-black/25 border border-white/10 space-y-2"><p className="text-xs text-slate-300 font-bold">Your personal referral code</p><p className="text-lg font-black tracking-wider text-white">{referralCode}</p><p className="text-[11px] text-slate-400 break-all">{referralLink}</p><button type="button" onClick={handleCopyReferralLink} className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#04110f] font-black text-sm flex items-center justify-center gap-2"><Copy className="w-4 h-4" />{referralCopied ? 'Copied!' : 'Copy Referral Link'}</button></div>
-                <div className="text-[11px] leading-5 text-slate-400">Rewards are intended to be credited after a referred friend completes an eligible successful payment and the referral is verified. Referral tracking and automatic reward crediting require the payment/backend integration to be enabled.</div>
+                <div className="rounded-2xl border border-emerald-400/25 bg-black/25 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-white">Your Referral List</h2>
+                      <p className="text-[11px] text-slate-400">Friends who joined using your referral code</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-2xl font-black text-emerald-300">{referralRecords.length}</div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400">Total referred</div>
+                    </div>
+                  </div>
+                  {referralRecords.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">
+                      No verified referral records found yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {referralRecords.map((item) => {
+                        const referredEmail = String(item.referredEmail || item.friendEmail || item.email || '').trim();
+                        const emailKey = referredEmail.toLowerCase().replace(/[.#$\[\]/]/g, '_');
+                        const plan = referralPlanRecords[emailKey] || referralPlanRecords[referredEmail] || {};
+                        const rawTier = String(plan.tier || item.tier || item.plan || 'free').toLowerCase();
+                        const planLabel = rawTier.includes('vip') || rawTier.includes('year') ? 'VIP' : rawTier === 'pro' || rawTier.includes('pro') || rawTier.includes('monthly') ? 'PRO' : 'FREE';
+                        const paymentStatus = String(item.paymentStatus || item.status || 'Pending verification');
+                        const statusIsSuccess = /paid|success|verified|complete/i.test(paymentStatus);
+                        return (
+                          <div key={item.id} className="rounded-xl border border-slate-700/80 bg-[#0b0914] p-3 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-white break-all">{referredEmail || 'Email not recorded'}</div>
+                                <div className="text-[10px] text-slate-500">Joined: {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Date not available'}</div>
+                              </div>
+                              <span className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-black ${planLabel === 'VIP' ? 'bg-amber-400/15 text-amber-300' : planLabel === 'PRO' ? 'bg-cyan-400/15 text-cyan-300' : 'bg-slate-700/60 text-slate-300'}`}>{planLabel}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[10px]">
+                              <span className="text-slate-400">Payment: {paymentStatus}</span>
+                              <span className={statusIsSuccess ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>{statusIsSuccess ? 'Eligible / verified' : 'Not yet verified'}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="text-[11px] leading-5 text-slate-400">Plan status is read from Firebase userPlans and referral activity from Firebase referrals. This list only shows records written by your referral/payment backend; it does not invent or estimate referrals. Automatic referral capture, payment verification and reward crediting still need backend/webhook integration.</div>
               </div>
             </div>
           )}
