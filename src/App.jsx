@@ -1380,6 +1380,17 @@ const GoogleVerificationGuideModal = React.memo(
             <Youtube className="w-4 h-4 text-white" />
             <span>{isLoggingIn ? 'Connecting...' : 'Connect Google'}</span>
           </button>
+          <p className="text-center text-[11px] text-slate-400">
+            By continuing, you acknowledge our{' '}
+            <a
+              href="https://shortspilot.in/privacy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-cyan-300 hover:underline font-semibold"
+            >
+              Privacy Policy
+            </a>.
+          </p>
         </div>
       </div>
     );
@@ -3880,15 +3891,25 @@ const loggedTxn = {
 
               <footer className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 border-t border-white/10">
                 <span>{FIXED_BRAND_WATERMARK}</span>
-                <button
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href="https://shortspilot.in/privacy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-cyan-300 hover:underline font-bold"
+                  >
+                    Privacy Policy
+                  </a>
+                  <button
                   type="button"
                   onClick={() =>
                     requireGoogleAuth(() => setIsTermsOpen(true), 'Terms & Conditions')
                   }
                   className="text-cyan-300 hover:underline font-bold cursor-pointer"
                 >
-                  Terms &amp; Conditions
-                </button>
+                    Terms &amp; Conditions
+                  </button>
+                </div>
               </footer>
             </>
           )}
