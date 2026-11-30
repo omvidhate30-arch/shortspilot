@@ -3748,6 +3748,31 @@ const loggedTxn = {
                     </div>
                   </div>
 
+                  <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#080512]/80 border border-red-500/30">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-red-600 flex items-center justify-center shrink-0 shadow-md">
+                        <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-extrabold text-white">Posting Control</div>
+                        <div className="text-[9px] text-slate-400">YouTube Shorts schedule</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requireGoogleAuth(() => setManualPostMode(!manualPostMode), 'Posting Control')
+                      }
+                      className={`px-2.5 py-1.5 rounded-full border text-[10px] font-extrabold cursor-pointer transition-all shrink-0 ${
+                        manualPostMode
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-300'
+                          : 'bg-emerald-500/25 border-emerald-400 text-emerald-300'
+                      }`}
+                    >
+                      {manualPostMode ? 'Manual Post' : 'Auto-Post ON'}
+                    </button>
+                  </div>
+
                   {autoPublishStatus && (
                     <div
                       role="status"
@@ -3851,7 +3876,7 @@ const loggedTxn = {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
                 <button
                   type="button"
                   onClick={() => requireGoogleAuth(() => setActiveTab('referrals'), 'Refer & Earn')}
@@ -3885,33 +3910,7 @@ const loggedTxn = {
                   </span>
                 </div>
 
-                <div className="p-4 rounded-[24px] bg-[#130c26] border border-purple-400/35 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-purple-600/25 border border-purple-400/40 flex items-center justify-center">
-                      <Calendar className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-extrabold text-white">Posting Control</h3>
-                      <p className="text-[10.5px] text-slate-300">
-                        Auto-Post ON • 09:00, 13:30, 17:30, 21:00
-                      </p>
-                    </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      requireGoogleAuth(() => setManualPostMode(!manualPostMode), 'Posting Control')
-                    }
-                    className={`px-3 py-1.5 rounded-full border text-[11px] font-extrabold cursor-pointer transition-all ${
-                      manualPostMode
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-300'
-                        : 'bg-emerald-500/25 border-emerald-400 text-emerald-300'
-                    }`}
-                  >
-                    {manualPostMode ? '⚡ Manual Post Active' : '🤖 Auto-Post ON'}
-                  </button>
-                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 lg:gap-5">
