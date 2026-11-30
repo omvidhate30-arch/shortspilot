@@ -67,17 +67,21 @@ const getNextSlotLabel = (index = 0) => {
   return `${slot.label} (Slot ${safeIdx + 1}/4)`;
 };
 
-// Assign the nearest future daily slot, skipping slots already reserved by queued Shorts.
+// Assign the nearest future daily slot. Ignore expired/invalid queue entries and
+// search a longer horizon so a large queue cannot leave the UI stuck on preparation.
 const getNextAvailableSchedule = (reservedTimestamps = [], fromDate = new Date()) => {
+  const now = new Date(fromDate);
+  const nowMs = now.getTime();
   const reserved = new Set(
-    reservedTimestamps.map((value) => new Date(value).getTime()).filter(Number.isFinite)
+    (Array.isArray(reservedTimestamps) ? reservedTimestamps : [])
+      .map((value) => new Date(value).getTime())
+      .filter((timestamp) => Number.isFinite(timestamp) && timestamp > nowMs)
   );
-  const nowMs = fromDate.getTime();
 
-  for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
-    const day = new Date(fromDate);
+  for (let dayOffset = 0; dayOffset < 5 * 366; dayOffset += 1) {
+    const day = new Date(now);
     day.setDate(day.getDate() + dayOffset);
-    for (let slotIndex = 0; slotIndex < DAILY_AUTO_SLOTS.length; slotIndex++) {
+    for (let slotIndex = 0; slotIndex < DAILY_AUTO_SLOTS.length; slotIndex += 1) {
       const slot = DAILY_AUTO_SLOTS[slotIndex];
       const candidate = new Date(day);
       candidate.setHours(slot.hour, slot.minute, 0, 0);
@@ -92,7 +96,7 @@ const getNextAvailableSchedule = (reservedTimestamps = [], fromDate = new Date()
       };
     }
   }
-  throw new Error('Could not find an available upload slot in the next 365 days.');
+  throw new Error('No free upload slot was found in the next five years. Remove old scheduled queue items or try again.');
 };
 
 const SHORTSPILOT_400_URLS = Array.from({ length: 400 }, (_, idx) => {
@@ -3002,20 +3006,38 @@ export default function App() {
       return;
     }
     setLoginError('');
-    setAutoPublishStatus('Preparing Shorts and assigning the next available upload times...');
+    setAutoPublishStatus('Preparing Shorts...');
 
-    const reservedScheduleTimes = videoQueue
-      .filter((clip) => !clip.youtubeVideoId && clip.scheduledAt)
-      .map((clip) => clip.scheduledAt);
-    const batchSchedules = files.map(() => {
-      const nextSchedule = getNextAvailableSchedule(reservedScheduleTimes);
-      reservedScheduleTimes.push(nextSchedule.scheduledAt);
-      return nextSchedule;
-    });
+    let batchSchedules = [];
+    try {
+      // Manual-post clips do not need a reserved future slot.
+      if (manualPostMode) {
+        batchSchedules = files.map(() => ({ scheduledAt: null, slotLabel: 'Manual post' }));
+      } else {
+        const nowMs = Date.now();
+        const reservedScheduleTimes = videoQueue
+          .filter((clip) => !clip.youtubeVideoId && clip.scheduledAt)
+          .map((clip) => clip.scheduledAt)
+          .filter((value) => {
+            const timestamp = new Date(value).getTime();
+            return Number.isFinite(timestamp) && timestamp > nowMs;
+          });
+        batchSchedules = files.map(() => {
+          const nextSchedule = getNextAvailableSchedule(reservedScheduleTimes);
+          reservedScheduleTimes.push(nextSchedule.scheduledAt);
+          return nextSchedule;
+        });
+      }
+    } catch (scheduleError) {
+      setLoginError(scheduleError?.message || 'Could not assign upload times. Please try again.');
+      setAutoPublishStatus('');
+      return;
+    }
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const { slotLabel, scheduledAt } = batchSchedules[i];
+      setAutoPublishStatus(`Preparing Short ${i + 1}/${files.length}: reading video details...`);
       const detectedTopic = detectTopicFromFile(file.name);
       const meta = await readVideoMetadata(file);
       let shortBlob;
@@ -3107,6 +3129,7 @@ export default function App() {
 
       setVideoQueue((prev) => [readyClip, ...prev]);
       await idbSaveClip(readyClip, activeAccountEmail);
+      setAutoPublishStatus(`Short ${i + 1}/${files.length} prepared • ${manualPostMode ? 'Ready for manual upload' : `scheduled for ${slotLabel}`}`);
     }
     setAutoPublishStatus('');
   };
