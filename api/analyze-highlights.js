@@ -114,34 +114,94 @@ export default async function handler(req, res) {
 
     const result = await response.json();
 
-    if (!response.ok) {
-      console.error("Gemini API error:", result);
+    let output = response.ok
+      ? result?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim()
+      : "";
 
-      return res.status(response.status).json({
-        error:
-          result?.error?.message ||
-          "Gemini request failed."
-      });
+    // Backup provider: Groq Vision.
+    // Configure GROQ_API_KEY and GROQ_VISION_MODEL in Vercel.
+    if (!output && process.env.GROQ_API_KEY && process.env.GROQ_VISION_MODEL) {
+      const groqContent = [{
+        type: "text",
+        text:
+          `Analyze sampled frames from a ${Number(duration) || "unknown"} second video. ` +
+          `Return exactly ${clipCount} distinct non-overlapping highlight segments suitable for YouTube Shorts. ` +
+          `Each segment should be 15-60 seconds when possible, and never exceed 178 seconds. ` +
+          `Use the frame timestamps. Do not invent events. Return JSON only: ` +
+          `{"highlights":[{"start":0,"end":30,"reason":"...","hook":"..."}]}.`
+      }];
+
+      for (const frame of safeFrames) {
+        groqContent.push({
+          type: "text",
+          text: `Frame timestamp: ${frame.timestamp} seconds`
+        });
+        groqContent.push({
+          type: "image_url",
+          image_url: {
+            url: `data:${frame.mimeType};base64,${frame.data}`
+          }
+        });
+      }
+
+      const backupResponse = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: process.env.GROQ_VISION_MODEL,
+            messages: [
+              {
+                role: "user",
+                content: groqContent
+              }
+            ],
+            temperature: 0.2,
+            max_tokens: 1400,
+            response_format: {
+              type: "json_object"
+            }
+          })
+        }
+      );
+
+      const backupData = await backupResponse.json().catch(() => ({}));
+
+      if (backupResponse.ok) {
+        output = backupData?.choices?.[0]?.message?.content?.trim() || "";
+      } else {
+        console.error("Groq highlight backup error:", backupData);
+      }
     }
 
-    const output = result?.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text || "")
-      .join("")
-      .trim();
-
     if (!output) {
-      return res.status(502).json({
-        error: "Gemini returned an empty response."
+      const providerMessage =
+        result?.error?.message || "Gemini highlight analysis failed.";
+
+      return res.status(503).json({
+        error: `${providerMessage} ${
+          process.env.GROQ_API_KEY && process.env.GROQ_VISION_MODEL
+            ? "Groq backup was also unavailable."
+            : "Configure GROQ_API_KEY and GROQ_VISION_MODEL to enable the backup provider."
+        }`
       });
     }
 
     let parsed;
 
     try {
-      parsed = JSON.parse(output);
+      const cleaned = output
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, "");
+
+      parsed = JSON.parse(cleaned);
     } catch {
       return res.status(502).json({
-        error: "Gemini returned invalid JSON."
+        error: "AI provider returned invalid highlight JSON."
       });
     }
 
