@@ -50,6 +50,9 @@ const IDB_STORE = 'clips';
 
 const RAZORPAY_MONTHLY_LINK = 'https://rzp.io/rzp/HGuHXE2';
 const RAZORPAY_YEARLY_LINK = 'https://rzp.io/rzp/hoBcHACH';
+// Add your Razorpay offer URLs here once available.
+const RAZORPAY_MONTHLY_OFFER_LINK = '';
+const RAZORPAY_YEARLY_OFFER_LINK = '';
 
 const DAILY_AUTO_SLOTS = [
   { hour: 9, minute: 0, label: '09:00 AM' },
@@ -2103,6 +2106,9 @@ export default function App() {
   const [checkoutEmail, setCheckoutEmail] = useState(() => googleUser?.email || '');
   const [checkoutError, setCheckoutError] = useState('');
   const [checkoutPendingMsg, setCheckoutPendingMsg] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponMessage, setCouponMessage] = useState('');
 
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [adminPinInput, setAdminPinInput] = useState('');
@@ -3129,6 +3135,43 @@ const handleGenerateThumbnails = (e) => {
     await idbClearAllClips();
   };
 
+  const handleApplyCheckoutCoupon = () => {
+    const code = String(couponInput || '').trim().toUpperCase();
+    setCouponMessage('');
+    setAppliedCoupon(null);
+    if (!code) {
+      setCouponMessage('Please enter a coupon code.');
+      return;
+    }
+    const couponList = Array.isArray(globalConfig?.coupons) ? globalConfig.coupons : [];
+    const coupon = couponList.find((item) => String(item?.code || '').trim().toUpperCase() === code);
+    if (!coupon || coupon.active === false) {
+      setCouponMessage('Invalid or inactive coupon code.');
+      return;
+    }
+    if (coupon.expiresAt) {
+      const expiry = new Date(`${coupon.expiresAt}T23:59:59`);
+      if (!Number.isNaN(expiry.getTime()) && expiry.getTime() < Date.now()) {
+        setCouponMessage('This coupon has expired.');
+        return;
+      }
+    }
+    if (coupon.maxUses && Number(coupon.usedCount || 0) >= Number(coupon.maxUses)) {
+      setCouponMessage('This coupon has reached its usage limit.');
+      return;
+    }
+    const allowed = String(coupon.planIds || 'all').toLowerCase();
+    const aliases = selectedBilling === 'yearly'
+      ? ['yearly', 'vip', 'yearly_3999', 'yearly_1499']
+      : ['monthly', 'pro', 'monthly_299', 'monthly_99'];
+    if (allowed !== 'all' && !aliases.some((a) => allowed.split(',').map((x) => x.trim()).includes(a))) {
+      setCouponMessage('This coupon is not valid for the selected plan.');
+      return;
+    }
+    setAppliedCoupon({ code, plan: selectedBilling });
+    setCouponMessage(`Coupon ${code} applied! Offer price: ₹${selectedBilling === 'yearly' ? '1499' : '99'}.`);
+  };
+
   const handleOpenRazorpayCheckout = useCallback(async () => {
     setCheckoutError('');
     setCheckoutPendingMsg('');
@@ -3138,16 +3181,19 @@ const handleGenerateThumbnails = (e) => {
       return setCheckoutError('Please enter your Gmail address first.');
     }
 
-    const amt =
-      selectedBilling === 'yearly'
-        ? Number(globalConfig.yearlyPrice || 3999)
-        : Number(globalConfig.monthlyPrice || 99);
-
-    const targetUrl =
-      selectedBilling === 'yearly' ? RAZORPAY_YEARLY_LINK : RAZORPAY_MONTHLY_LINK;
-
+    const couponIsApplied = Boolean(appliedCoupon && appliedCoupon.plan === selectedBilling);
+    const amt = couponIsApplied
+      ? (selectedBilling === 'yearly' ? 1499 : 99)
+      : (selectedBilling === 'yearly' ? 3999 : 299);
+    const targetUrl = couponIsApplied
+      ? (selectedBilling === 'yearly' ? RAZORPAY_YEARLY_OFFER_LINK : RAZORPAY_MONTHLY_OFFER_LINK)
+      : (selectedBilling === 'yearly' ? RAZORPAY_YEARLY_LINK : RAZORPAY_MONTHLY_LINK);
     if (!targetUrl) {
-      return setCheckoutError('A separate Razorpay link has not been configured for the yearly plan.');
+      return setCheckoutError(
+        couponIsApplied
+          ? `Coupon offer payment link for ₹${amt} is not configured yet. Add the Razorpay offer link in App.jsx.`
+          : 'The Razorpay payment link for this plan is not configured.'
+      );
     }
 const loggedTxn = {
       id: 'RZP-' + Date.now(),
@@ -3181,7 +3227,7 @@ const loggedTxn = {
     setTransactions((prev) => [loggedTxn, ...prev]);
     setCheckoutPendingMsg('Opening the Razorpay payment page...');
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
-  }, [checkoutEmail, googleUser?.email, selectedBilling, globalConfig, dbBase]);
+  }, [checkoutEmail, googleUser?.email, selectedBilling, globalConfig, dbBase, appliedCoupon]);
 
   const handleSendSupport = (e) => {
     e.preventDefault();
@@ -3199,8 +3245,8 @@ const loggedTxn = {
   };
 
   const totalPostedCount = useMemo(() => videoQueue.length, [videoQueue.length]);
-  const currentMonthlyPrice = globalConfig.monthlyPrice || '99';
-  const currentYearlyPrice = globalConfig.yearlyPrice || '3999';
+  const currentMonthlyPrice = appliedCoupon?.plan === 'monthly' ? '99' : '299';
+  const currentYearlyPrice = appliedCoupon?.plan === 'yearly' ? '1499' : '3999';
   const currentWatermark = FIXED_BRAND_WATERMARK;
   const safeAdUrl = sanitizeMediaUrl(globalConfig.adClickUrl) || 'https://www.shortspilot.in';
 
@@ -4475,7 +4521,7 @@ const loggedTxn = {
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => setSelectedBilling('monthly')}
+                onClick={() => { setSelectedBilling('monthly'); setAppliedCoupon(null); setCouponMessage(''); }}
                 className={`p-3 rounded-2xl border text-left cursor-pointer ${
                   selectedBilling === 'monthly'
                     ? 'bg-cyan-500/20 border-cyan-400 text-white'
@@ -4494,7 +4540,7 @@ const loggedTxn = {
 
               <button
                 type="button"
-                onClick={() => setSelectedBilling('yearly')}
+                onClick={() => { setSelectedBilling('yearly'); setAppliedCoupon(null); setCouponMessage(''); }}
                 className={`p-3 rounded-2xl border text-left cursor-pointer ${
                   selectedBilling === 'yearly'
                     ? 'bg-amber-500/20 border-amber-400 text-white'
@@ -4526,6 +4572,35 @@ const loggedTxn = {
               />
 
               {checkoutError && <p className="text-xs text-rose-400 font-bold">{checkoutError}</p>}
+              <div className="rounded-xl border border-fuchsia-500/30 bg-[#120d24] p-3 space-y-2">
+                <label className="block text-xs font-bold text-fuchsia-200">Have a coupon code?</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase().replace(/\\s/g, ''));
+                      setAppliedCoupon(null);
+                      setCouponMessage('');
+                    }}
+                    placeholder="Enter coupon code"
+                    className="min-w-0 flex-1 px-3 py-2 rounded-lg bg-[#06040c] border border-slate-700 text-xs text-white uppercase"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCheckoutCoupon}
+                    className="px-4 py-2 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-extrabold"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {couponMessage && (
+                  <p className={`text-[11px] font-bold ${appliedCoupon ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {couponMessage}
+                  </p>
+                )}
+              </div>
+
               {checkoutPendingMsg && (
                 <p className="text-xs text-emerald-300 font-bold">{checkoutPendingMsg}</p>
               )}
