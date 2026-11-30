@@ -1477,7 +1477,7 @@ const GoogleVerificationGuideModal = React.memo(
           <p className="text-center text-[11px] text-slate-400">
             By continuing, you acknowledge our{' '}
             <a
-              href="https://shortspilot.in/privacy.html"
+              href="https://www.shortspilot.in/privacy.html"
               target="_blank"
               rel="noopener noreferrer"
               className="text-cyan-300 hover:underline font-semibold"
@@ -4181,7 +4181,7 @@ const loggedTxn = {
                 <span>{FIXED_BRAND_WATERMARK}</span>
                 <div className="flex flex-wrap items-center gap-3">
                   <a
-                    href="https://shortspilot.in/privacy.html"
+                    href="https://www.shortspilot.in/privacy.html"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-cyan-300 hover:underline font-bold"
