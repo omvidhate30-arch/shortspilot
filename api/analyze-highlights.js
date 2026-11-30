@@ -22,7 +22,11 @@ export default async function handler(req, res) {
     const {
       frames,
       duration,
-      requestedClips = 3
+      requestedClips = 3,
+      topic = "YouTube Short",
+      transcriptText = "",
+      transcriptSegments = [],
+      transcriptLanguage = ""
     } = req.body || {};
 
     if (!Array.isArray(frames) || frames.length < 2) {
@@ -62,11 +66,29 @@ export default async function handler(req, res) {
       Math.min(5, Number(requestedClips) || 3)
     );
 
+    const safeTranscript = String(transcriptText || "").slice(0, 45000);
+
+    const safeTranscriptSegments = Array.isArray(transcriptSegments)
+      ? transcriptSegments.slice(0, 1200).map((segment) => ({
+          start: Math.max(0, Number(segment?.start) || 0),
+          end: Math.max(0, Number(segment?.end) || 0),
+          text: String(segment?.text || "").slice(0, 500)
+        })).filter((segment) => segment.end > segment.start && segment.text)
+      : [];
+
+    const transcriptContext = safeTranscript
+      ? `\nSpeech transcript (language: ${String(transcriptLanguage || "auto").slice(0, 30)}):\n${safeTranscript}\n` +
+        `Timestamped transcript segments: ${JSON.stringify(safeTranscriptSegments).slice(0, 35000)}\n` +
+        `Prioritize complete, engaging spoken moments and align clip start/end to the segment timestamps when useful. ` +
+        `Do not select a clip solely because it contains a keyword; preserve enough context for the spoken idea to make sense.`
+      : "No usable speech transcript was supplied. Select highlights from the sampled visual frames and timestamps.";
+
     const parts = [
       {
         text:
-          `Analyze these sampled frames from a video. ` +
+          `Analyze these sampled frames from a video about ${String(topic || "YouTube Short").slice(0, 120)}. ` +
           `Video duration: ${Number(duration) || "unknown"} seconds. ` +
+          transcriptContext +
           `Suggest exactly ${clipCount} distinct highlight segments ` +
           `suitable for YouTube Shorts. Use timestamps in seconds. ` +
           `Each segment should be 15 to 60 seconds when the source allows it, ` +
@@ -124,7 +146,8 @@ export default async function handler(req, res) {
       const groqContent = [{
         type: "text",
         text:
-          `Analyze sampled frames from a ${Number(duration) || "unknown"} second video. ` +
+          `Analyze sampled frames and this speech transcript from a ${Number(duration) || "unknown"} second video. ` +
+          transcriptContext +
           `Return exactly ${clipCount} distinct non-overlapping highlight segments suitable for YouTube Shorts. ` +
           `Each segment should be 15-60 seconds when possible, and never exceed 178 seconds. ` +
           `Use the frame timestamps. Do not invent events. Return JSON only: ` +
@@ -136,6 +159,7 @@ export default async function handler(req, res) {
           type: "text",
           text: `Frame timestamp: ${frame.timestamp} seconds`
         });
+
         groqContent.push({
           type: "image_url",
           image_url: {
