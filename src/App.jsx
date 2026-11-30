@@ -40,6 +40,8 @@ const DEFAULT_FIREBASE_URL = 'https://shortspilot-live-default-rtdb.firebaseio.c
 // Replace this placeholder with the owner's exact Google account before deployment.
 const OWNER_ADMIN_EMAIL = 'omvidhate30@gmail.com';
 const FIXED_BRAND_WATERMARK = 'Create by shortspilot.ai.in';
+// Keep Shorts below YouTube's 180-second limit with a small safety margin.
+const SHORTS_SAFE_MAX_SECONDS = 178;
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
   '801917804614-9spn1qcm6fthoiro05tdqpisjt51u5d3.apps.googleusercontent.com';
@@ -1974,36 +1976,6 @@ function PrivacyPolicyPage() {
   );
 }
 
-
-function TermsOfServicePage() {
-  const updated = 'November 30, 2026';
-  return (
-    <main className="min-h-screen bg-[#05030a] text-slate-100 px-5 py-12">
-      <article className="mx-auto max-w-3xl rounded-3xl border border-slate-800 bg-[#100b1e] p-6 sm:p-10 space-y-6">
-        <a href="/" className="text-sm text-cyan-300 hover:underline">← Back to ShortsPilot</a>
-        <header className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-300">ShortsPilot</p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold">Terms of Service</h1>
-          <p className="text-sm text-slate-400">Last updated: {updated}</p>
-        </header>
-        <p className="leading-7 text-slate-300">These Terms of Service (“Terms”) apply to your access to and use of the ShortsPilot website and services. By accessing or using ShortsPilot, you agree to these Terms. If you do not agree, do not use the service.</p>
-        <section className="space-y-2"><h2 className="text-xl font-bold">1. About ShortsPilot</h2><p className="leading-7 text-slate-300">ShortsPilot provides tools intended to help users prepare, organize, schedule, and manage short-form video content and related social media workflows. Available features may change, depend on your plan, or be temporarily unavailable.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">2. Eligibility and your account</h2><p className="leading-7 text-slate-300">You must be legally able to enter into a binding agreement to use the service. You are responsible for keeping your account credentials and connected accounts secure, providing accurate information, and all activity performed through your account. Notify us promptly if you believe your account has been accessed without permission.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">3. Connected services and permissions</h2><p className="leading-7 text-slate-300">Some features may require you to connect third-party services such as Google, YouTube, or Instagram. When you connect an account, you authorize the access and actions described in the permission screens and settings you approve. You can disconnect or revoke access through the relevant third-party account settings. Your use of third-party services is also governed by their own terms and policies. ShortsPilot is not endorsed by or affiliated with Google, YouTube, Instagram, or Meta unless expressly stated.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">4. Your content and responsibilities</h2><p className="leading-7 text-slate-300">You retain responsibility for videos, images, captions, music, and other material that you upload, process, schedule, or publish through ShortsPilot (“Your Content”). You represent that you own or have all permissions, licences, and rights needed to use and publish Your Content. You are responsible for reviewing content, captions, privacy settings, audience settings, and publishing times before content is posted.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">5. Acceptable use</h2><p className="leading-7 text-slate-300">You must not use ShortsPilot to break any law, infringe another person’s rights, distribute harmful or misleading material, spam or manipulate engagement, interfere with the service, attempt unauthorized access, or violate the terms, policies, or technical limits of a connected platform. We may restrict or suspend access where we reasonably believe these Terms or applicable rules have been violated.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">6. Publishing, scheduling, and availability</h2><p className="leading-7 text-slate-300">Scheduling and publishing depend on factors including your settings, account permissions, network connectivity, and third-party platform availability and rules. We do not guarantee that a video will be processed, scheduled, or published at a particular time, or that a third-party platform will accept or retain it. You should check the status of important posts in the relevant platform account.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">7. Plans, payments, and cancellations</h2><p className="leading-7 text-slate-300">Certain features may require payment. Prices, plan features, billing periods, and applicable taxes will be shown at checkout or on the relevant pricing page. Payments may be processed by a third-party payment provider and are subject to that provider’s terms. Unless required by applicable law or expressly stated at purchase, payments are not refundable. Any cancellation or plan change will take effect as described at the time of purchase.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">8. Intellectual property</h2><p className="leading-7 text-slate-300">ShortsPilot and its software, branding, design, and other service materials are owned by or licensed to the service operator and are protected by applicable intellectual property laws. These Terms give you a limited, revocable, non-exclusive right to use the service for its intended purpose. No other rights are transferred to you.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">9. Suspension and termination</h2><p className="leading-7 text-slate-300">You may stop using ShortsPilot at any time and disconnect third-party accounts through their account settings. We may suspend or end access to all or part of the service if needed to protect users or the service, comply with law, address misuse, or enforce these Terms. Provisions that by their nature should continue after termination will remain in effect.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">10. Disclaimers and limitation of liability</h2><p className="leading-7 text-slate-300">To the extent permitted by law, ShortsPilot is provided on an “as available” basis without warranties that the service will be uninterrupted, error-free, or compatible with every device or platform. To the extent permitted by law, the service operator will not be liable for indirect, incidental, special, consequential, or punitive losses, or for loss of data, revenue, or opportunities arising from use of the service. Nothing in these Terms excludes liability that cannot legally be excluded.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">11. Changes to these Terms</h2><p className="leading-7 text-slate-300">We may update these Terms from time to time. The updated Terms will be posted on this page with a revised “Last updated” date. Your continued use of ShortsPilot after an update means you accept the updated Terms, to the extent permitted by law.</p></section>
-        <section className="space-y-2"><h2 className="text-xl font-bold">12. Contact</h2><p className="leading-7 text-slate-300">For questions about these Terms or ShortsPilot, contact <a className="text-cyan-300 underline" href="mailto:omvidhate30@gmail.com">omvidhate30@gmail.com</a>.</p></section>
-      </article>
-    </main>
-  );
-}
-
 export default function App() {
   const [googleUser, setGoogleUser] = useState(() => {
     try {
@@ -3207,7 +3179,7 @@ export default function App() {
           );
         }
 
-        setAutoPublishStatus(`Cutting clip ${i + 1}/${count} and generating its thumbnail...`);
+        setAutoPublishStatus(`Rendering clip ${i + 1}/${count} of ${count} and preparing its thumbnail...`);
         const slotLabel = getNextSlotLabel(videoQueue.length + i);
         const durLabel = formatClockTime(clipLength);
         const timeRangeLabel = `${formatClockTime(startSec)}–${formatClockTime(endSec)}`;
@@ -3221,29 +3193,17 @@ export default function App() {
           highlight.thumbnailHook || defaultHook
         );
         const segmentBlob = await createVerticalShortBlob(file, startSec, endSec);
-        let segmentMetadata;
-        try {
-          setAutoPublishStatus(`ShortsPilot AI is creating a unique title, description and hashtags for clip ${i + 1}/${count}...`);
-          segmentMetadata = await requestGeminiMetadata(segmentBlob);
-        } catch (metadataError) {
-          // Metadata generation is optional: do not discard a successfully cut clip
-          // just because the AI provider is busy or temporarily rate-limited.
-          segmentMetadata = {
-            title: aiMetaBase.title,
-            description: aiMetaBase.description,
-            hashtags: aiMetaBase.hashtags,
-            thumbnailHook: highlight.thumbnailHook || defaultHook
-          };
-          setAutoPublishStatus(
-            `Clip ${i + 1}/${count} is ready. AI metadata is temporarily unavailable; using the built-in title and hashtags.`
-          );
-        }
+        // Highlight analysis already supplies the clip hook/reason. Reuse it and the
+        // local metadata template instead of making another AI network request per clip.
+        // This removes up to five sequential metadata calls from one editing session.
+        const highlightTitle = String(highlight.title || highlight.thumbnailHook || aiMetaBase.title).slice(0, 95);
+        const highlightDescription = String(highlight.description || aiMetaBase.description).trim();
         const aiMeta = {
           ...aiMetaBase,
-          title: segmentMetadata.title,
-          description: [segmentMetadata.description, segmentMetadata.hashtags].filter(Boolean).join('\n\n'),
-          hashtags: segmentMetadata.hashtags,
-          thumbnailHook: segmentMetadata.thumbnailHook || segmentMetadata.title
+          title: highlightTitle,
+          description: [highlightDescription, aiMetaBase.hashtags].filter(Boolean).join('\n\n'),
+          hashtags: highlight.hashtags || aiMetaBase.hashtags,
+          thumbnailHook: highlight.thumbnailHook || highlightTitle
         };
 
         const thumb = await generateThumbnailBlob({
@@ -3478,10 +3438,10 @@ const loggedTxn = {
   const currentWatermark = FIXED_BRAND_WATERMARK;
   const safeAdUrl = sanitizeMediaUrl(globalConfig.adClickUrl) || 'https://www.shortspilot.in';
 
-  // Serve public legal pages without mounting the app dashboard UI.
-  const publicPath = window.location.pathname.replace(/\/+$/, '') || '/';
-  if (publicPath === '/privacy') return <PrivacyPolicyPage />;
-  if (publicPath === '/terms') return <TermsOfServicePage />;
+  // Serve the public privacy page without mounting the app dashboard UI.
+  if (window.location.pathname.replace(/\/+$/, '') === '/privacy') {
+    return <PrivacyPolicyPage />;
+  }
 
   if (!isAdminOpen && (globalConfig?.maintenanceMode || isCurrentUserBlocked)) {
     return (
@@ -5346,7 +5306,6 @@ const loggedTxn = {
                     <div className="font-bold text-amber-300">Payments & Revenue Records</div>
                     <p className="text-slate-400">Showing payment/transaction records returned by Firebase. Revenue totals are not estimated from incomplete records.</p>
 
-const SHORTS_SAFE_MAX_SECONDS = 178;
                     <div className="text-lg font-black text-white">{transactions.length} transaction records loaded</div>
                   </div>
                 )}
