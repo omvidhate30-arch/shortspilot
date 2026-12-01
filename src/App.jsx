@@ -6051,4 +6051,6 @@ function VideoEditor() {
   </section>;
 }
 
-export default function AIStudio({ mode }) { return mode === 'editor' ? <VideoEditor/> : <CompetitorResearch/>; }
+export function AIStudio({ mode }) {
+  return mode === 'editor' ? <VideoEditor/> : <CompetitorResearch/>;
+}
