@@ -3786,8 +3786,8 @@ const loggedTxn = {
 
                   <div className="rounded-2xl border border-slate-700/80 bg-[#080512]/80 p-3 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-300">Publish to</span>
-                      <span className="text-[9px] font-bold text-slate-500">Choose one or both</span>
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-300">Publishing destinations</span>
+                      <span className="text-[9px] font-bold text-slate-500">YouTube live · Instagram testing</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" role="switch" aria-checked={publishTargets.youtube}
@@ -3803,7 +3803,14 @@ const loggedTxn = {
                         <span className={`h-4 w-7 rounded-full p-0.5 ${publishTargets.instagram ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`block h-3 w-3 rounded-full bg-white transition-transform ${publishTargets.instagram ? 'translate-x-3' : ''}`} /></span>
                       </button>
                     </div>
-                    {publishTargets.instagram && <p className="text-[10px] leading-4 text-amber-300">Instagram is in Testing Mode. Selecting it saves your preference, but does not publish until official Meta login and publishing are enabled.</p>}
+                    {publishTargets.instagram && (
+                      <div className="rounded-lg border border-amber-400/25 bg-amber-500/10 p-2.5 space-y-1">
+                        <p className="text-[10px] font-extrabold text-amber-200">Instagram · Testing Mode</p>
+                        <p className="text-[10px] leading-4 text-amber-100/80">
+                          ShortsPilot can prepare and save your clips, but Instagram login, Reels publishing and scheduling are not active yet. No Instagram password or access token is requested or stored.
+                        </p>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -3816,7 +3823,11 @@ const loggedTxn = {
                     <span>
                       {manualPostMode
                         ? 'Upload Short to Manual Vault'
-                        : 'Upload & Auto-Post Shorts'}
+                        : publishTargets.instagram && publishTargets.youtube
+                          ? 'Upload to YouTube · Prepare for Instagram'
+                          : publishTargets.instagram
+                            ? 'Prepare Shorts for Instagram'
+                            : 'Upload & Auto-Post to YouTube'}
                     </span>
                   </button>
                </div>
@@ -4733,10 +4744,16 @@ const loggedTxn = {
               <div><h3 id="instagram-testing-title" className="text-base font-extrabold text-white">Instagram Integration</h3><span className="text-[10px] font-extrabold tracking-wider text-amber-300">TESTING MODE</span></div>
             </div>
             <div className="rounded-2xl bg-[#160d20] border border-pink-500/20 p-4 space-y-2">
-              <p className="text-sm font-bold text-white">Coming soon</p>
-              <p className="text-xs leading-5 text-slate-300">We are preparing Instagram connection through Meta's official authorization. Reels publishing and scheduling are not available during this testing phase.</p>
+              <p className="text-sm font-bold text-white">Meta connection is being prepared</p>
+              <p className="text-xs leading-5 text-slate-300">This integration will use Meta's official authorization flow. Instagram account passwords will never be requested by ShortsPilot.</p>
+              <div className="space-y-2 pt-1">
+                <div className="flex items-start gap-2 text-[11px] leading-4 text-slate-300"><span className="text-emerald-400">✓</span><span>Instagram destination toggle and testing status are available.</span></div>
+                <div className="flex items-start gap-2 text-[11px] leading-4 text-slate-300"><span className="text-amber-300">○</span><span>Meta Unified Login app configuration and required permissions are still pending.</span></div>
+                <div className="flex items-start gap-2 text-[11px] leading-4 text-slate-300"><span className="text-amber-300">○</span><span>Secure server-side OAuth callback and token handling must be completed before account connection.</span></div>
+                <div className="flex items-start gap-2 text-[11px] leading-4 text-slate-300"><span className="text-amber-300">○</span><span>Reels publishing and scheduling will remain disabled until Meta access is tested and approved.</span></div>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-400">Privacy: Never enter your Instagram password or access token here. This testing modal does not collect or save Instagram account details.</p>
+            <p className="text-[11px] text-slate-400">Privacy: This testing screen does not collect or save Instagram account details. When OAuth is implemented, any token required for publishing must be protected securely; it cannot be replaced by asking users for their Instagram password.</p>
             <button type="button" onClick={() => setIsIgModalOpen(false)} className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white text-xs font-extrabold cursor-pointer">Got it</button>
           </div>
         </div>
