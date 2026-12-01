@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useCallback
 } from "react";
+import AIStudio from './AIStudio.jsx';
 import {
   Sparkles,
   Play,
@@ -33,15 +34,7 @@ import {
   FileText,
   Lock,
   Users,
-  Gift,
-  Activity,
-  BrainCircuit,
-  Search,
-  WandSparkles,
-  AlertCircle,
-  LoaderCircle,
-  Download,
-  ShieldCheck
+  Gift
 } from 'lucide-react';
 
 const DEFAULT_FIREBASE_URL = 'https://shortspilot-live-default-rtdb.firebaseio.com';
@@ -2779,33 +2772,24 @@ export default function App() {
       return [];
     });
 
-    if (!activeAccountEmail) {
-      setIgData({ username: '', token: '', connected: false });
-      setIgUsernameDraft('');
-      setIgTokenDraft('');
-      return () => {
-        active = false;
-      };
+    // Instagram is TESTING ONLY: never load or retain Instagram account data.
+    setIgData({ username: '', token: '', connected: false });
+    setIgUsernameDraft('');
+    setIgTokenDraft('');
+    // Remove any legacy Instagram credentials previously saved by older builds.
+    if (activeAccountEmail) {
+      try {
+        const registry = readLocalRegistry();
+        const accountKey = String(activeAccountEmail).trim().toLowerCase();
+        if (registry[accountKey]) {
+          delete registry[accountKey].igToken;
+          delete registry[accountKey].igUsername;
+          localStorage.setItem('sp_user_registry', JSON.stringify(registry));
+        }
+      } catch {}
     }
-
-    try {
-      const reg = readLocalRegistry()[activeAccountEmail];
-      if (reg?.igToken) {
-        const nextIg = {
-          username: reg.igUsername || '@instagram_user',
-          token: reg.igToken,
-          connected: true
-        };
-        setIgData(nextIg);
-        setIgUsernameDraft(nextIg.username);
-        setIgTokenDraft(nextIg.token);
-      } else {
-        setIgData({ username: '', token: '', connected: false });
-        setIgUsernameDraft('');
-        setIgTokenDraft('');
-      }
-    } catch {
-      setIgData({ username: '', token: '', connected: false });
+    if (!activeAccountEmail) {
+      return () => { active = false; };
     }
 
     idbGetClipsForAccount(activeAccountEmail).then((clips) => {
@@ -3009,29 +2993,7 @@ export default function App() {
 
   const handleSaveInstagramToken = async (e) => {
     e?.preventDefault();
-    setIgError('');
-    const cleanToken = (igTokenDraft || '').trim();
-    const rawUser = (igUsernameDraft || '').trim() || '@instagram_creator';
-    const formattedUser = rawUser.startsWith('@') ? rawUser : `@${rawUser}`;
-
-    if (!cleanToken || cleanToken.length < 6) {
-      return setIgError('Enter a valid Instagram Token.');
-    }
-
-    if (!activeAccountEmail) {
-      return setIgError('Please sign in with your Google account first.');
-    }
-
-    setIgData({
-      username: formattedUser,
-      token: cleanToken,
-      connected: true
-    });
-    saveLocalRegistry(activeAccountEmail, {
-      igUsername: formattedUser,
-      igToken: cleanToken
-    });
-    setIsIgModalOpen(false);
+    setIgError('Instagram is currently in testing mode. Account connection is not enabled.');
   };
 
   const handleFileUpload = async (e) => {
@@ -4305,7 +4267,7 @@ const loggedTxn = {
                 <div>
                   Instagram:{' '}
                   <b className={igData.connected ? 'text-emerald-400' : 'text-amber-300'}>
-                    {igData.connected ? `Connected ✅ (${igData.username})` : 'Pending ⏳'}
+                    Testing mode 🧪
                   </b>
                 </div>
                 <div>
@@ -4508,34 +4470,13 @@ const loggedTxn = {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#110c22] border border-pink-500/35 space-y-2.5">
+                <div className="p-4 rounded-2xl bg-[#110c22] border border-pink-500/35 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-pink-300">Instagram Sync</span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        igData.connected
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-amber-500/20 text-amber-300'
-                      }`}
-                    >
-                      {igData.connected ? 'Connected ✅' : 'Pending ⏳'}
-                    </span>
+                    <span className="text-xs font-extrabold text-pink-300">Instagram</span>
+                    <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">TESTING MODE</span>
                   </div>
-                  <div className="text-xs text-slate-300 space-y-1">
-                    <div>
-                      Handle: <b className="text-white">{igData.username || 'Not set'}</b>
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Save token anytime to keep Instagram profile synced locally.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsIgModalOpen(true)}
-                    className="w-full py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-extrabold cursor-pointer"
-                  >
-                    {igData.connected ? 'Update Instagram Token' : 'Add Instagram Token'}
-                  </button>
+                  <p className="text-xs text-slate-300">Instagram integration is being prepared. Official Meta login, Reels publishing and scheduling are not active yet.</p>
+                  <button type="button" onClick={() => setIsIgModalOpen(true)} className="w-full py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-extrabold cursor-pointer">Open Instagram Testing</button>
                 </div>
               </div>
 
@@ -4749,46 +4690,21 @@ const loggedTxn = {
         </div>
       )}
 
-      {isIgModalOpen && isGoogleConnected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
-          <form
-            onSubmit={handleSaveInstagramToken}
-            className="relative w-full max-w-md rounded-3xl bg-[#0b0818] border border-pink-500/50 p-6 space-y-3"
-          >
-            <button
-              type="button"
-              onClick={() => setIsIgModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <h3 className="text-base font-extrabold text-white flex items-center gap-2">
-              <Instagram className="w-4 h-4 text-pink-300" /> Instagram Token Connect
-            </h3>
-            <input
-              type="text"
-              required
-              value={igUsernameDraft}
-              onChange={(e) => setIgUsernameDraft(e.target.value)}
-              placeholder="@your_instagram"
-              className="w-full px-3 py-2.5 rounded-xl bg-[#06040c] border border-slate-700 text-xs text-pink-300 font-mono"
-            />
-            <input
-              type="text"
-              required
-              value={igTokenDraft}
-              onChange={(e) => setIgTokenDraft(e.target.value)}
-              placeholder="Paste Instagram Token..."
-              className="w-full px-3 py-2.5 rounded-xl bg-[#06040c] border border-slate-700 text-xs text-cyan-300 font-mono"
-            />
-            {igError && <p className="text-xs text-rose-400 font-bold">{igError}</p>}
-            <button
-              type="submit"
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white font-extrabold text-xs cursor-pointer shadow-lg"
-            >
-              Save &amp; Connect Instagram
-            </button>
-          </form>
+      {isIgModalOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm" onClick={() => setIsIgModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="instagram-testing-title" onClick={(e) => e.stopPropagation()} className="relative w-full max-w-md rounded-3xl bg-[#0b0818] border border-pink-500/50 p-6 space-y-4 shadow-2xl">
+            <button type="button" aria-label="Close Instagram testing modal" onClick={() => setIsIgModalOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            <div className="flex items-center gap-3 pr-8">
+              <div className="w-11 h-11 rounded-2xl bg-pink-500/15 border border-pink-400/30 flex items-center justify-center"><Instagram className="w-5 h-5 text-pink-300" /></div>
+              <div><h3 id="instagram-testing-title" className="text-base font-extrabold text-white">Instagram Integration</h3><span className="text-[10px] font-extrabold tracking-wider text-amber-300">TESTING MODE</span></div>
+            </div>
+            <div className="rounded-2xl bg-[#160d20] border border-pink-500/20 p-4 space-y-2">
+              <p className="text-sm font-bold text-white">Coming soon</p>
+              <p className="text-xs leading-5 text-slate-300">We are preparing Instagram connection through Meta's official authorization. Reels publishing and scheduling are not available during this testing phase.</p>
+            </div>
+            <p className="text-[11px] text-slate-400">Privacy: Never enter your Instagram password or access token here. This testing modal does not collect or save Instagram account details.</p>
+            <button type="button" onClick={() => setIsIgModalOpen(false)} className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white text-xs font-extrabold cursor-pointer">Got it</button>
+          </div>
         </div>
       )}
 
@@ -5068,13 +4984,13 @@ const loggedTxn = {
                   type="button"
                   onClick={() => {
                     setIsSettingsDrawerOpen(false);
-                    requireGoogleAuth(() => setIsIgModalOpen(true), 'Instagram Token Connect');
+                    setIsIgModalOpen(true);
                   }}
                   className="w-full p-2.5 rounded-xl text-left text-pink-300 flex items-center justify-between cursor-pointer"
                 >
                   <span>📸 Instagram</span>
                   <span className="text-[10px] text-amber-300">
-                    {igData.connected ? 'Connected ✅' : 'Pending ⏳'}
+                    Testing 🧪
                   </span>
                 </button>
                 <button
@@ -5973,82 +5889,3 @@ const loggedTxn = {
     </div>
   );
 }
-
-// --- AI Studio components (inlined so the frontend ships as one App.jsx) ---
-const panel = 'rounded-2xl border border-purple-400/20 bg-[#100b20] p-4 lg:p-5';
-const field = 'w-full rounded-xl border border-white/10 bg-[#080612] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400';
-const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50';
-
-function CompetitorResearch() {
-  const [handle, setHandle] = useState('');
-  const [platform, setPlatform] = useState('youtube');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [report, setReport] = useState(null);
-  const canRun = handle.trim().length > 1 && !loading;
-
-  async function runResearch(e) {
-    e.preventDefault(); setLoading(true); setError(''); setReport(null);
-    try {
-      const response = await fetch('/api/research/competitor', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform, handle: handle.trim().replace(/^@/, '') })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Research request failed. Check server configuration.');
-      setReport(data);
-    } catch (err) { setError(err.message || 'Unable to run research.'); }
-    finally { setLoading(false); }
-  }
-
-  const videos = report?.videos || report?.shorts || report?.items || [];
-  return <section className="space-y-4">
-    <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-950/50 via-[#120d24] to-purple-950/50 p-5 lg:p-7">
-      <div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-400/15"><BrainCircuit className="h-6 w-6 text-cyan-300" /></div><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-300">AI Research Agent</p><h1 className="text-xl font-black text-white lg:text-2xl">Competitor Analysis</h1></div></div>
-      <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Research public competitor content, compare recent Shorts and identify topics worth testing. ScrapeCreators API key is read only on the server.</p>
-    </div>
-    <form onSubmit={runResearch} className={`${panel} space-y-3`}>
-      <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-        <label className="space-y-1.5 text-xs font-bold text-slate-300">Platform<select className={field} value={platform} onChange={e => setPlatform(e.target.value)}><option value="youtube">YouTube Shorts</option><option value="instagram" disabled>Instagram (not enabled in this build)</option><option value="tiktok" disabled>TikTok (not enabled in this build)</option></select></label>
-        <label className="space-y-1.5 text-xs font-bold text-slate-300">Competitor channel handle / channel ID<input className={field} value={handle} onChange={e => setHandle(e.target.value)} placeholder="e.g. starterstory" /></label>
-      </div>
-      <button className={primary} disabled={!canRun}>{loading ? <LoaderCircle className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>}{loading ? 'Researching…' : 'Run competitor research'}</button>
-      <p className="text-[11px] text-slate-500">Uses public data only. API usage follows your ScrapeCreators account quota; ShortsPilot does not impose a separate credit cap.</p>
-    </form>
-    {error && <div className="rounded-xl border border-rose-400/30 bg-rose-950/30 p-3 text-sm text-rose-200"><AlertCircle className="mr-2 inline h-4 w-4"/>{error}</div>}
-    {report && <div className={`${panel} space-y-3`}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-extrabold text-white">Research results</h2><span className="text-[11px] text-slate-400">{videos.length} public videos returned</span></div>{report.notice && <p className="text-xs text-amber-200">{report.notice}</p>}{videos.length ? <div className="space-y-2">{videos.slice(0, 30).map((video, i) => <article key={video.id || video.url || i} className="rounded-xl border border-white/10 bg-black/20 p-3"><a href={video.url || video.link || '#'} target="_blank" rel="noreferrer" className="font-bold text-sm text-cyan-200 hover:underline">{video.title || video.caption || video.text || `Video ${i + 1}`} <ExternalLink className="inline h-3 w-3"/></a><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400"><span>Views: {Number(video.viewCount ?? video.views ?? video.play_count ?? 0).toLocaleString()}</span><span>Likes: {Number(video.likeCount ?? video.likes ?? video.digg_count ?? 0).toLocaleString()}</span><span>Comments: {Number(video.commentCount ?? video.comments ?? video.comment_count ?? 0).toLocaleString()}</span></div></article>)}</div> : <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs text-slate-300">{JSON.stringify(report, null, 2)}</pre>}</div>}
-    <div className={`${panel} flex gap-3`}><Activity className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300"/><div><h3 className="text-sm font-bold text-white">Daily monitoring status</h3><p className="mt-1 text-xs leading-5 text-slate-400">This package includes on-demand competitor research. Automatic daily scheduling needs a persistent scheduler/worker and is not activated until you deploy and configure one.</p></div></div>
-  </section>;
-}
-
-function VideoEditor() {
-  const [file, setFile] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [resultUrl, setResultUrl] = useState(''); const [cutLevel, setCutLevel] = useState('0.04');
-  const [duration, setDuration] = useState('');
-  const ready = Boolean(file) && !busy;
-  async function editVideo(e) {
-    e.preventDefault(); if (!file) return;
-    setBusy(true); setError(''); setResultUrl('');
-    try {
-      const body = new FormData(); body.append('file', file); body.append('threshold', cutLevel);
-      const endpoint = import.meta.env.VITE_VIDEO_EDITOR_WORKER_URL;
-      if (!endpoint) throw new Error('Video editor worker is not connected yet. Deploy the video-worker service and set VITE_VIDEO_EDITOR_WORKER_URL in Vercel.');
-      const response = await fetch(`${endpoint.replace(/\/$/, '')}/edit`, { method: 'POST', body });
-      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.detail || 'Video editing failed.'); }
-      const blob = await response.blob(); setResultUrl(URL.createObjectURL(blob));
-    } catch (err) { setError(err.message || 'Could not edit this video.'); }
-    finally { setBusy(false); }
-  }
-  return <section className="space-y-4">
-    <div className="rounded-3xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-950/45 via-[#120d24] to-cyan-950/40 p-5 lg:p-7"><div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-fuchsia-400/15"><WandSparkles className="h-6 w-6 text-fuchsia-300"/></div><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-fuchsia-300">AI Video Studio</p><h1 className="text-xl font-black text-white lg:text-2xl">AI Video Editing Agent</h1></div></div><p className="mt-3 text-sm leading-6 text-slate-300">Upload a video to remove silent sections with Auto-Editor. Preview and review the result before using it.</p></div>
-    <form onSubmit={editVideo} className={`${panel} space-y-4`}>
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-purple-300/30 bg-black/20 p-7 text-center"><Upload className="mb-2 h-7 w-7 text-cyan-300"/><span className="text-sm font-bold text-white">{file ? file.name : 'Choose a video file'}</span><span className="mt-1 text-[11px] text-slate-500">MP4, MOV, WebM or MKV · max size enforced by worker</span><input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" className="hidden" onChange={e => { setFile(e.target.files?.[0] || null); setResultUrl(''); setError(''); }}/></label>
-      <label className="block space-y-2 text-xs font-bold text-slate-300">Silence detection sensitivity<select className={field} value={cutLevel} onChange={e => setCutLevel(e.target.value)}><option value="0.02">Gentle — preserve more pauses</option><option value="0.04">Balanced — recommended</option><option value="0.08">Strong — remove more quiet sections</option></select></label>
-      <button className={primary} disabled={!ready}>{busy ? <LoaderCircle className="h-4 w-4 animate-spin"/> : <Scissors className="h-4 w-4"/>}{busy ? 'Editing video…' : 'Remove silence & create edit'}</button>
-      {error && <p className="rounded-xl border border-amber-400/30 bg-amber-950/20 p-3 text-xs text-amber-200">{error}</p>}
-      {resultUrl && <div className="space-y-3 rounded-xl border border-emerald-400/25 bg-emerald-950/15 p-3"><p className="text-sm font-bold text-emerald-200">Your edited video is ready to review</p><video controls className="max-h-[420px] w-full rounded-lg" src={resultUrl}/><a className={primary} href={resultUrl} download={`shortspilot-edited-${file?.name || 'video.mp4'}`}><Download className="h-4 w-4"/>Download edited video</a></div>}
-    </form>
-    <div className={`${panel} space-y-2`}><h3 className="flex items-center gap-2 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4 text-emerald-300"/>Processing & privacy</h3><p className="text-xs leading-5 text-slate-400">The video is sent to your configured worker for processing and temporary worker files are deleted after the response. Do not upload private or sensitive footage unless you are comfortable with that processing. The editor currently performs silence-based cuts only; captions, B-roll, face tracking, sound effects and aspect-ratio reframing are not yet implemented.</p></div>
-  </section>;
-}
-
-export function AIStudio({ mode }) { return mode === 'editor' ? <VideoEditor/> : <CompetitorResearch/>; }
