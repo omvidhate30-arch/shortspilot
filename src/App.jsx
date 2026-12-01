@@ -2191,6 +2191,8 @@ export default function App() {
   const [igTokenDraft, setIgTokenDraft] = useState('');
   const [isIgModalOpen, setIsIgModalOpen] = useState(false);
   const [igError, setIgError] = useState('');
+  // Choose publishing destinations for each newly uploaded clip. Instagram remains testing-only until Meta OAuth/API publishing is implemented.
+  const [publishTargets, setPublishTargets] = useState({ youtube: true, instagram: false });
 
   const [activeTab, setActiveTab] = useState('home');
   const [tier, setTier] = useState('free');
@@ -2731,7 +2733,7 @@ export default function App() {
       const nowMs = Date.now();
       const dueClip = videoQueue
         .filter((clip) => {
-          if (clip.youtubeVideoId || !(clip.blob instanceof Blob) || clip.blob.size === 0) return false;
+          if (clip.youtubeVideoId || clip.publishTargets?.youtube === false || !(clip.blob instanceof Blob) || clip.blob.size === 0) return false;
           if (!clip.scheduledAt || new Date(clip.scheduledAt).getTime() > nowMs) return false;
           if (String(clip.status || '').toLowerCase().includes('uploading')) return false;
           return localStorage.getItem(`sp_auto_clip_run_${clip.id}`) !== 'done';
@@ -3010,6 +3012,13 @@ export default function App() {
       setLoginError('Owner has paused automatic Shorts generation.');
       return;
     }
+    if (!publishTargets.youtube && !publishTargets.instagram) {
+      setLoginError('Select at least one publishing platform: YouTube or Instagram.');
+      return;
+    }
+    if (!publishTargets.youtube && publishTargets.instagram) {
+      setLoginError('Instagram is selected, but publishing is still in Testing Mode. Your clip will be prepared only; it will not be posted to Instagram yet.');
+    }
     setLoginError('');
     setAutoPublishStatus('Preparing Shorts...');
 
@@ -3126,7 +3135,11 @@ export default function App() {
         scheduledAt: manualPostMode ? null : scheduledAt,
         youtubeVideoId,
         uploadError,
-        status: clipStatus,
+        publishTargets: { ...publishTargets },
+        instagramStatus: publishTargets.instagram ? 'Testing mode — not published' : 'Not selected',
+        status: !publishTargets.youtube && publishTargets.instagram
+          ? 'Prepared for Instagram • Testing mode (not published)'
+          : clipStatus,
         hookScore: aiMeta.hookScore,
         duration: durLabel,
         croppedUrl: objectUrl,
@@ -3771,6 +3784,27 @@ const loggedTxn = {
                     </div>
                   )}
 
+                  <div className="rounded-2xl border border-slate-700/80 bg-[#080512]/80 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-300">Publish to</span>
+                      <span className="text-[9px] font-bold text-slate-500">Choose one or both</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" role="switch" aria-checked={publishTargets.youtube}
+                        onClick={() => setPublishTargets((prev) => ({ ...prev, youtube: !prev.youtube }))}
+                        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold transition-colors ${publishTargets.youtube ? 'border-red-400/60 bg-red-500/15 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-400'}`}>
+                        <span className="flex items-center gap-1.5"><Youtube className="h-4 w-4 text-red-400" /> YouTube</span>
+                        <span className={`h-4 w-7 rounded-full p-0.5 ${publishTargets.youtube ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`block h-3 w-3 rounded-full bg-white transition-transform ${publishTargets.youtube ? 'translate-x-3' : ''}`} /></span>
+                      </button>
+                      <button type="button" role="switch" aria-checked={publishTargets.instagram}
+                        onClick={() => setPublishTargets((prev) => ({ ...prev, instagram: !prev.instagram }))}
+                        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold transition-colors ${publishTargets.instagram ? 'border-pink-400/60 bg-pink-500/15 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-400'}`}>
+                        <span className="flex items-center gap-1.5"><Instagram className="h-4 w-4 text-pink-400" /> Instagram</span>
+                        <span className={`h-4 w-7 rounded-full p-0.5 ${publishTargets.instagram ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`block h-3 w-3 rounded-full bg-white transition-transform ${publishTargets.instagram ? 'translate-x-3' : ''}`} /></span>
+                      </button>
+                    </div>
+                    {publishTargets.instagram && <p className="text-[10px] leading-4 text-amber-300">Instagram is in Testing Mode. Selecting it saves your preference, but does not publish until official Meta login and publishing are enabled.</p>}
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
