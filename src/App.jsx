@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useCallback
 } from "react";
+import AIStudio from './AIStudio.jsx';
 import {
   Sparkles,
   Play,
@@ -1749,6 +1750,23 @@ const DesktopSidebar = React.memo(
           >
             <ImageIcon className="w-4 h-4" />
             <span>9:16 Thumbnail Preset</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectTab('competitors')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all ${activeTab === 'competitors' ? 'bg-cyan-500/15 text-cyan-200 border border-cyan-400/30' : 'text-cyan-300 hover:bg-cyan-500/10'}`}
+          >
+            <ChartIcon className="w-4 h-4" />
+            <span>Competitor Analysis</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('ai-editor')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all ${activeTab === 'ai-editor' ? 'bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30' : 'text-fuchsia-300 hover:bg-fuchsia-500/10'}`}
+          >
+            <Scissors className="w-4 h-4" />
+            <span>AI Video Editor</span>
           </button>
         </div>
       </div>
@@ -4193,6 +4211,9 @@ const loggedTxn = {
               </footer>
             </>
           )}
+
+          {activeTab === 'competitors' && <AIStudio mode="competitors" />}
+          {activeTab === 'ai-editor' && <AIStudio mode="editor" />}
 
           {activeTab === 'referrals' && (
             <div className="max-w-3xl mx-auto space-y-4 pt-2">
