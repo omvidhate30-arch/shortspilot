@@ -1,9 +1,4 @@
 
-// Vercel serverless endpoint: /api/generate-metadata
-// ShortsPilot AI - Groq Vision integration
-// Required: GROQ_API_KEY, GROQ_VISION_MODEL
-// Optional: GROQ_FALLBACK_VISION_MODEL
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function retryDelay(response, data, attempt) {
@@ -14,13 +9,10 @@ function retryDelay(response, data, attempt) {
   }
 
   const message = String(data?.error?.message || "");
-  const secondsMatch = message.match(/try again in\s+([0-9.]+)\s*s/i);
+  const match = message.match(/try again in\s+([0-9.]+)\s*s/i);
 
-  if (secondsMatch) {
-    return Math.min(
-      Math.ceil(Number(secondsMatch[1]) * 1000) + 500,
-      20000
-    );
+  if (match) {
+    return Math.min(Math.ceil(Number(match[1]) * 1000) + 500, 20000);
   }
 
   return Math.min(1500 * (2 ** (attempt - 1)), 10000);
@@ -64,8 +56,7 @@ async function callGroq({ apiKey, model, messages }) {
 
     if (response.ok) return data;
 
-    lastError =
-      data?.error?.message ||
+    lastError = data?.error?.message ||
       `ShortsPilot AI service error (${response.status})`;
 
     const retryable = [408, 429, 500, 502, 503, 504].includes(
@@ -83,12 +74,9 @@ async function callGroq({ apiKey, model, messages }) {
     }
   }
 
-  const isRateLimit =
-    /rate.?limit|tokens per minute|too many requests/i.test(lastError);
-
   const error = new Error(
-    isRateLimit
-      ? "ShortsPilot AI is temporarily busy. Please wait a few seconds and upload again."
+    /rate.?limit|tokens per minute|too many requests/i.test(lastError)
+      ? "ShortsPilot AI is temporarily busy. Please try again shortly."
       : lastError
   );
 
@@ -104,13 +92,10 @@ function parseFrameData(value) {
   );
 
   if (match) {
-    const mimeType =
-      match[1].toLowerCase() === "image/jpg"
-        ? "image/jpeg"
-        : match[1].toLowerCase();
-
     return {
-      mimeType,
+      mimeType: match[1].toLowerCase() === "image/jpg"
+        ? "image/jpeg"
+        : match[1].toLowerCase(),
       data: match[2]
     };
   }
@@ -125,12 +110,17 @@ function parseFrameData(value) {
   };
 }
 
-function buildMessages(frames, duration) {
+function buildMessages(frames, duration, trendKeywords = "") {
   const content = [{
     type: "text",
     text:
       `Analyze these sampled frames from a ${Number(duration) || "unknown"} second video.\n\n` +
-      `Generate accurate YouTube Shorts metadata based only on visible content.\n` +
+      `Generate accurate YouTube Shorts metadata based on visible content.\n` +
+      (trendKeywords
+        ? `Creator-supplied niche/search keywords: ${String(trendKeywords).slice(0, 160)}. Use only when relevant to the video.\n`
+        : "") +
+      `Optimize for likely search intent and relevant niche keywords. ` +
+      `Do not claim a topic is currently trending unless verified live trend data was supplied.\n` +
       `Return one JSON object with this schema: ` +
       `{"title":"Engaging title under 90 characters",` +
       `"description":"1-3 natural sentences",` +
@@ -157,28 +147,20 @@ function buildMessages(frames, duration) {
     });
   }
 
-  return [{
-    role: "user",
-    content
-  }];
+  return [{ role: "user", content }];
 }
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-
     return res.status(405).json({
       error: "Method not allowed"
     });
   }
 
   const apiKey = process.env.GROQ_API_KEY;
-
-  const primaryModel =
-    process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
-
-  const fallbackModel =
-    process.env.GROQ_FALLBACK_VISION_MODEL || "";
+  const primaryModel = process.env.GROQ_VISION_MODEL || "";
+  const fallbackModel = process.env.GROQ_FALLBACK_VISION_MODEL || "";
 
   if (!apiKey) {
     return res.status(500).json({
@@ -188,12 +170,16 @@ export default async function handler(req, res) {
 
   if (!primaryModel) {
     return res.status(500).json({
-      error: "No vision model is configured. Set GROQ_VISION_MODEL in Vercel."
+      error: "GROQ_VISION_MODEL is missing in Vercel Environment Variables."
     });
   }
 
   try {
-    const { frames, duration } = req.body || {};
+    const {
+      frames,
+      duration,
+      trendKeywords = ""
+    } = req.body || {};
 
     if (!Array.isArray(frames) || frames.length < 2) {
       return res.status(400).json({
@@ -201,7 +187,8 @@ export default async function handler(req, res) {
       });
     }
 
-    const messages = buildMessages(frames, duration);
+    const keywords = String(trendKeywords || "").trim().slice(0, 160);
+    const messages = buildMessages(frames, duration, keywords);
 
     const imageCount = messages[0].content.filter(
       (part) => part.type === "image_url"
@@ -223,9 +210,9 @@ export default async function handler(req, res) {
         messages
       });
     } catch (primaryError) {
-      const temporary = [
-        408, 429, 500, 502, 503, 504
-      ].includes(primaryError.status);
+      const temporary = [408, 429, 500, 502, 503, 504].includes(
+        primaryError.status
+      );
 
       if (
         !fallbackModel ||
@@ -244,8 +231,7 @@ export default async function handler(req, res) {
       usedModel = fallbackModel;
     }
 
-    const output =
-      result?.choices?.[0]?.message?.content?.trim();
+    const output = result?.choices?.[0]?.message?.content?.trim();
 
     if (!output) {
       return res.status(502).json({
@@ -263,7 +249,7 @@ export default async function handler(req, res) {
       data = JSON.parse(cleaned);
     } catch {
       return res.status(502).json({
-        error: "ShortsPilot AI returned an invalid response. Please retry."
+        error: "ShortsPilot AI returned invalid metadata. Please retry."
       });
     }
 
@@ -296,9 +282,7 @@ export default async function handler(req, res) {
       title: title.slice(0, 95),
       description: description.slice(0, 1800),
       hashtags,
-      thumbnailHook: String(
-        data.thumbnailHook || title
-      ).trim().slice(0, 40),
+      thumbnailHook: String(data.thumbnailHook || title).trim().slice(0, 40),
       model: usedModel,
       provider: "shortspilot-ai"
     });
@@ -306,17 +290,13 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("ShortsPilot AI metadata error:", error);
 
-    const status = [
-      400, 401, 403, 404, 408, 413,
-      422, 429, 500, 502, 503, 504
-    ].includes(error.status)
+    const status = [400, 401, 403, 404, 408, 413, 422, 429, 500, 502, 503, 504]
+      .includes(error.status)
       ? (error.status >= 500 ? 503 : error.status)
       : 503;
 
     return res.status(status).json({
-      error:
-        error.message ||
-        "ShortsPilot AI metadata generation failed."
+      error: error.message || "ShortsPilot AI metadata generation failed."
     });
   }
 }
