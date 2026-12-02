@@ -3558,7 +3558,65 @@ const loggedTxn = {
         videoCount={videoQueue.length}
       />
 
-      <div className="flex-1 min-h-screen bg-[#070510] text-white flex flex-col">
+      <div className="shortspilot-beast flex-1 min-h-screen bg-[#070510] text-white flex flex-col">
+
+        <style>{`
+          .shortspilot-beast {
+            --sp-cyan: #39e7ff;
+            --sp-violet: #a78bfa;
+            --sp-pink: #ff4fc8;
+            background:
+              radial-gradient(ellipse at 12% 4%, rgba(93, 45, 180, .20), transparent 34%),
+              radial-gradient(ellipse at 92% 26%, rgba(0, 190, 255, .10), transparent 30%),
+              #070510 !important;
+          }
+          .shortspilot-beast .sp-beast-panel {
+            position: relative;
+            isolation: isolate;
+            border: 1px solid rgba(167, 139, 250, .42) !important;
+            background:
+              linear-gradient(145deg, rgba(42, 20, 78, .96), rgba(13, 10, 31, .98) 58%, rgba(9, 20, 39, .98)) !important;
+            box-shadow: 0 16px 42px rgba(0,0,0,.34), 0 0 0 1px rgba(255,255,255,.025) inset,
+              0 0 28px rgba(139,92,246,.13) !important;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            transition: border-color .22s ease, transform .22s ease, box-shadow .22s ease;
+          }
+          .shortspilot-beast .sp-beast-panel::before {
+            content: "";
+            position: absolute;
+            inset: 0 14% auto 14%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(57,231,255,.85), rgba(255,79,200,.75), transparent);
+            opacity: .8;
+            pointer-events: none;
+          }
+          .shortspilot-beast .sp-beast-panel:focus-within {
+            border-color: rgba(57,231,255,.72) !important;
+            box-shadow: 0 18px 46px rgba(0,0,0,.4), 0 0 30px rgba(57,231,255,.12) !important;
+          }
+          .shortspilot-beast button {
+            -webkit-tap-highlight-color: transparent;
+          }
+          .shortspilot-beast button:focus-visible,
+          .shortspilot-beast a:focus-visible {
+            outline: 2px solid var(--sp-cyan);
+            outline-offset: 3px;
+          }
+          @media (max-width: 640px) {
+            .shortspilot-beast .sp-beast-panel {
+              border-radius: 23px !important;
+              box-shadow: 0 12px 30px rgba(0,0,0,.32), 0 0 22px rgba(139,92,246,.10) !important;
+            }
+            .shortspilot-beast .sp-beast-panel:active {
+              transform: scale(.992);
+            }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .shortspilot-beast .sp-beast-panel { transition: none !important; }
+          }
+        `}</style>
+
         <TopHeader
           tier={tier}
           hasUnread={notificationsList.some((n) => n.unread)}
@@ -3708,7 +3766,7 @@ const loggedTxn = {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5">
-                <div className="rounded-[28px] p-5 lg:p-6 bg-gradient-to-br from-[#2a104e] via-[#150a2e] to-[#0c071d] border border-purple-500/40 shadow-[0_0_30px_rgba(168,85,247,0.2)] relative overflow-hidden flex flex-col justify-between space-y-4">
+                <div className="sp-beast-panel rounded-[28px] p-5 lg:p-6 bg-gradient-to-br from-[#2a104e] via-[#150a2e] to-[#0c071d] border border-purple-500/40 shadow-[0_0_30px_rgba(168,85,247,0.2)] relative overflow-hidden flex flex-col justify-between space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="max-w-[65%] space-y-1.5">
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-500/20 border border-pink-400/40 text-[9.5px] font-extrabold text-pink-300">
@@ -3820,7 +3878,7 @@ const loggedTxn = {
                     </span>
                   </button>
                </div>
-               <div className="p-4 lg:p-6 rounded-[28px] bg-gradient-to-br from-[#231042] via-[#150b29] to-[#0c1428] border border-pink-500/50 flex flex-col justify-between space-y-3 shadow-[0_0_25px_rgba(236,72,153,0.22)]">
+               <div className="sp-beast-panel p-4 lg:p-6 rounded-[28px] bg-gradient-to-br from-[#231042] via-[#150b29] to-[#0c1428] border border-pink-500/50 flex flex-col justify-between space-y-3 shadow-[0_0_25px_rgba(236,72,153,0.22)]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-10 h-10 lg:w-11 lg:h-11 rounded-2xl bg-pink-500/25 border border-pink-400/50 flex items-center justify-center shrink-0">
@@ -5923,3 +5981,4 @@ const loggedTxn = {
     </div>
   );
 }
+
