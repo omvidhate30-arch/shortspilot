@@ -46,7 +46,6 @@ const SHORTS_SAFE_MAX_SECONDS = 30;
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
   '801917804614-9spn1qcm6fthoiro05tdqpisjt51u5d3.apps.googleusercontent.com';
-const GOOGLE_CLIENT_SECRET = import.meta.env.VITE_GOOGLE_CLIENT_SECRET || '';
 const FIXED_OAUTH_ORIGIN = 'https://www.shortspilot.in';
 const IDB_NAME = 'ShortsPilotClipsDB';
 const IDB_STORE = 'clips';
@@ -2043,40 +2042,7 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [isAuthGateModalOpen, setIsAuthGateModalOpen] = useState(false);
-  const [activityuserNumber, setactivityuserNumber] = useState(() => {
-    try {
-      const now = Date.now();
-      const history = JSON.parse(localStorage.getItem('sp_user_activity_history') || '[]');
-      const recent = Array.isArray(history) ? history.filter((x) => x && now - x.at < 86400000) : [];
-      const used = new Set(recent.map((x) => Number(x.value)));
-      let next = 1000 + Math.floor(Math.random() * 9000);
-      for (let i = 0; i < 9000 && used.has(next); i++) next = 1000 + ((next - 999) % 9000);
-      recent.push({ value: next, at: now });
-      localStorage.setItem('sp_user_activity_history', JSON.stringify(recent));
-      return next;
-    } catch {
-      return 1000 + Math.floor(Math.random() * 9000);
-    }
-  });
-
-  useEffect(() => {
-    const rotateactivityuser = () => {
-      try {
-        const now = Date.now();
-        const history = JSON.parse(localStorage.getItem('sp_user_activity_history') || '[]');
-        const recent = Array.isArray(history) ? history.filter((x) => x && now - x.at < 86400000) : [];
-        const used = new Set(recent.map((x) => Number(x.value)));
-        let next = 1000 + Math.floor(Math.random() * 9000);
-        for (let i = 0; i < 9000 && used.has(next); i++) next = 1000 + ((next - 999) % 9000);
-        if (used.has(next)) return;
-        recent.push({ value: next, at: now });
-        localStorage.setItem('sp_user_activity_history', JSON.stringify(recent));
-        setactivityuserNumber(next);
-      } catch {}
-    };
-    const timer = window.setInterval(rotateactivityuser, 45000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // Do not display fabricated activity figures. A verified live count needs RTDB presence rules.
   const [blockedOptionName, setBlockedOptionName] = useState('');
   const [isGoogleAccountModalOpen, setIsGoogleAccountModalOpen] = useState(false);
   const [manualGoogleEmail, setManualGoogleEmail] = useState('');
@@ -2415,8 +2381,8 @@ export default function App() {
         window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
           ? window.location.origin
           : FIXED_OAUTH_ORIGIN;
-      const payload = { cid: GOOGLE_CLIENT_ID, origin };
-      if (GOOGLE_CLIENT_SECRET) payload.csec = GOOGLE_CLIENT_SECRET;
+      // OAuth state contains routing context only. Never place a client secret in browser code/state.
+      const payload = { origin };
       const statePayload = btoa(JSON.stringify(payload));
       const redirectUri = encodeURIComponent(`${origin}/api/youtube/callback`);
       const scope = encodeURIComponent(
@@ -2456,11 +2422,7 @@ export default function App() {
       const res = await fetch('/api/youtube/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          refresh_token: youtubeRefreshToken,
-          client_id: GOOGLE_CLIENT_ID,
-          client_secret: GOOGLE_CLIENT_SECRET
-        })
+        body: JSON.stringify({ refresh_token: youtubeRefreshToken })
       });
       const data = await res.json();
       if (res.ok && data.access_token) {
@@ -2611,6 +2573,17 @@ export default function App() {
         }
 
         const videoId = String(data.id);
+        let verified = false;
+        try {
+          const verifyResponse = await fetch(
+            `https://www.googleapis.com/youtube/v3/videos?part=id,status,snippet&id=${encodeURIComponent(videoId)}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const verifyData = await verifyResponse.json().catch(() => ({}));
+          verified = Boolean(verifyResponse.ok && verifyData?.items?.some((item) => item.id === videoId));
+        } catch {
+          // The upload returned a video ID, so preserve it and never upload it again automatically.
+        }
 
         if (videoId && clip?.thumbnailBlob instanceof Blob && clip.thumbnailBlob.size > 0) {
           try {
@@ -2630,12 +2603,13 @@ export default function App() {
           } catch {}
         }
 
-        return { uploaded: true, videoId, error: '' };
+        return { uploaded: true, videoId, verified, error: verified ? '' : 'Upload accepted by YouTube; status verification is pending.' };
       } catch (err) {
         return {
           uploaded: false,
           videoId: '',
-          error: err?.message || 'YouTube upload network error'
+          uncertain: true,
+          error: err?.message || 'Upload connection ended before YouTube confirmed the result. Check YouTube Studio before retrying.'
         };
       }
     },
@@ -2652,8 +2626,10 @@ export default function App() {
       setLoginError('');
       let ytRes = { uploaded: false, videoId: '', error: 'Upload failed' };
       const maxAttempts = 4;
+      let attemptsMade = 0;
 
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        attemptsMade = attempt;
         setAutoPublishStatus(
           attempt === 1
             ? `Uploading Short to YouTube: ${clip.title}...`
@@ -2681,11 +2657,12 @@ export default function App() {
           ytRes = {
             uploaded: false,
             videoId: '',
-            error: uploadException?.message || 'YouTube upload network error'
+            uncertain: true,
+            error: uploadException?.message || 'Upload connection ended before YouTube confirmed the result. Check YouTube Studio before retrying.'
           };
         }
 
-        if (ytRes.uploaded && ytRes.videoId) break;
+        if ((ytRes.uploaded && ytRes.videoId) || ytRes.uncertain) break;
 
         if (attempt < maxAttempts) {
           await new Promise((resolve) =>
@@ -2703,21 +2680,25 @@ export default function App() {
               youtubeVideoId: ytRes.videoId,
               uploadError: '',
               uploadAttemptCount: 0,
-              status: `Uploaded SHORT (${ytRes.videoId}) ✅`
+              status: ytRes.verified ? `Uploaded SHORT (${ytRes.videoId}) · Verified ✅` : `Uploaded SHORT (${ytRes.videoId}) · Verification pending`
             };
           }
           return {
             ...item,
-            uploadAttemptCount: maxAttempts,
-            uploadError: ytRes.error || 'Upload failed after 4 attempts',
-            status: `Not Uploaded after ${maxAttempts} attempts: ${ytRes.error || 'Failed'}`
+            uploadAttemptCount: attemptsMade,
+            uploadError: ytRes.error || `Upload failed after ${attemptsMade} attempts`,
+            status: ytRes.uncertain
+              ? 'Upload result uncertain — check YouTube Studio before retrying'
+              : `Not Uploaded after ${attemptsMade} attempts: ${ytRes.error || 'Failed'}`
           };
         })
       );
 
       if (!ytRes.uploaded) {
         setLoginError(
-          `YouTube upload failed after ${maxAttempts} attempts: ${ytRes.error || 'Upload failed'}`
+          ytRes.uncertain
+            ? `YouTube upload result is uncertain. Check YouTube Studio before retrying: ${ytRes.error || 'Connection interrupted'}`
+            : `YouTube upload failed after ${attemptsMade} attempts: ${ytRes.error || 'Upload failed'}`
         );
       }
 
@@ -3671,7 +3652,7 @@ const loggedTxn = {
               <div className="flex justify-center">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#120c24] border border-purple-400/35 text-[11px] font-bold text-slate-200 shadow-md">
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="flex items-center gap-1.5"><span className="font-black tabular-nums">{activityuserNumber.toLocaleString('en-IN')}</span><span>user activity</span><span className="text-[9px] uppercase tracking-wide text-amber-300">·LIVE</span></span>
+                  <span className="flex items-center gap-1.5"><span>Live user count is being connected</span><span className="text-[9px] uppercase tracking-wide text-amber-300">·COMING SOON</span></span>
                 </div>
               </div>
 
