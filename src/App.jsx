@@ -2304,7 +2304,9 @@ export default function App() {
     const blocked = Array.isArray(globalConfig?.blockedEmails)
       ? globalConfig.blockedEmails.map((x) => String(x).trim().toLowerCase())
       : [];
-    return Boolean(em && blocked.includes(em));
+    const ownerEmail = String(OWNER_ADMIN_EMAIL || '').trim().toLowerCase();
+    // Never apply the user blocklist to the configured owner account.
+    return Boolean(em && em !== ownerEmail && blocked.includes(em));
   }, [googleUser?.email, globalConfig?.blockedEmails]);
 
   const handleCopyDescription = useCallback((clip) => {
