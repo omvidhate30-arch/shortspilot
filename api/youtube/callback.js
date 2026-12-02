@@ -1,93 +1,104 @@
-export default async function handler(req, res) {
-  const { code, state, error } = req.query;
 
-  let customClientId = '';
-  let customClientSecret = '';
-  let stateOrigin = '';
+const DEFAULT_ORIGIN = 'https://www.shortspilot.in';
 
-  if (state) {
-    try {
-      const decoded = JSON.parse(
-        Buffer.from(String(state), 'base64').toString('utf-8')
-      );
+const ALLOWED_ORIGINS = new Set([
+  'https://www.shortspilot.in',
+  'https://shortspilot.in'
+]);
 
-      if (decoded.cid) customClientId = String(decoded.cid).trim();
-      if (decoded.csec) customClientSecret = String(decoded.csec).trim();
-      if (decoded.origin) stateOrigin = String(decoded.origin).trim();
-    } catch {}
-  }
-
-  const baseOrigin = stateOrigin || 'https://www.shortspilot.in';
-
-  if (error) {
-    return res.redirect(
-      `${baseOrigin}/?error=${encodeURIComponent(String(error))}`
+function resolveOrigin(state) {
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(String(state || ''), 'base64').toString('utf8')
     );
+
+    const candidate = String(decoded?.origin || '')
+      .trim()
+      .replace(/\/$/, '');
+
+    if (ALLOWED_ORIGINS.has(candidate)) return candidate;
+
+    const local = new URL(candidate);
+
+    if (
+      local.protocol === 'http:' &&
+      ['localhost', '127.0.0.1'].includes(local.hostname)
+    ) {
+      return local.origin;
+    }
+  } catch {}
+
+  return DEFAULT_ORIGIN;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).send('Method not allowed');
   }
 
-  if (!code) {
-    return res.redirect(`${baseOrigin}/?error=no_code_received`);
-  }
+  const { code, state, error } = req.query || {};
+  const origin = resolveOrigin(state);
 
-  const clientId =
-    customClientId ||
+  const clientId = String(
+    process.env.GOOGLE_CLIENT_ID ||
     process.env.VITE_GOOGLE_CLIENT_ID ||
-    '801917804614-9spn1qcm6fthoiro05tdqpisjt51u5d3.apps.googleusercontent.com';
-
-  const clientSecret = (
-    customClientSecret ||
-    process.env.GOOGLE_CLIENT_SECRET ||
     ''
   ).trim();
 
-  if (!clientSecret) {
-    return res.redirect(`${baseOrigin}/?error=no_client_secret_found`);
+  const clientSecret = String(
+    process.env.GOOGLE_CLIENT_SECRET || ''
+  ).trim();
+
+  const redirectUri = `${origin}/api/youtube/callback`;
+
+  const redirectError = (reason) =>
+    res.redirect(`${origin}/?error=${encodeURIComponent(reason)}`);
+
+  if (error) return redirectError(String(error));
+  if (!code) return redirectError('no_code_received');
+
+  if (!clientId || !clientSecret) {
+    return redirectError('google_oauth_server_environment_missing');
   }
 
-  const redirectUri = `${baseOrigin}/api/youtube/callback`;
-
   try {
-    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: new URLSearchParams({
-        code: String(code),
-        client_id: clientId,
-        client_secret: clientSecret,
-        redirect_uri: redirectUri,
-        grant_type: 'authorization_code'
-      })
-    });
+    const tokenRes = await fetch(
+      'https://oauth2.googleapis.com/token',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+          code: String(code),
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code'
+        })
+      }
+    );
 
-    const tokenData = await tokenRes.json();
+    const tokenData = await tokenRes.json().catch(() => ({}));
 
-    if (!tokenData.access_token) {
-      const reason =
-        tokenData.error_description ||
-        tokenData.error ||
-        'token_exchange_failed';
-
-      return res.redirect(
-        `${baseOrigin}/?error=${encodeURIComponent(reason)}`
+    if (!tokenRes.ok || !tokenData.access_token) {
+      return redirectError(
+        tokenData.error || 'token_exchange_failed'
       );
     }
 
-    const hash = new URLSearchParams({
+    const fragment = new URLSearchParams({
       access_token: tokenData.access_token,
       ...(tokenData.refresh_token
         ? { refresh_token: tokenData.refresh_token }
         : {})
-    }).toString();
+    });
 
-    return res.redirect(`${baseOrigin}/#${hash}`);
+    res.setHeader('Cache-Control', 'no-store');
 
-  } catch (err) {
-    return res.redirect(
-      `${baseOrigin}/?error=${encodeURIComponent(
-        err?.message || 'callback_exception'
-      )}`
-    );
+    return res.redirect(`${origin}/#${fragment.toString()}`);
+  } catch {
+    return redirectError('callback_exception');
   }
 }
