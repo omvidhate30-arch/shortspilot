@@ -3040,7 +3040,17 @@ export default function App() {
       const { slotLabel, scheduledAt } = batchSchedules[i];
       setAutoPublishStatus(`Preparing Short ${i + 1}/${files.length}: reading video details...`);
       const detectedTopic = detectTopicFromFile(file.name);
-      const meta = await readVideoMetadata(file);
+      let meta;
+      try {
+        // Use the strict reader here: the legacy reader had no timeout and could
+        // leave the preparation queue stuck forever when the browser emitted
+        // neither loadedmetadata nor error for an unsupported/corrupt media file.
+        meta = await readVideoMetadataStrict(file);
+      } catch (metadataError) {
+        setLoginError(metadataError?.message || 'Could not read this video. Please try an MP4 (H.264) file.');
+        setAutoPublishStatus('');
+        return;
+      }
       let shortBlob;
       try {
         // Preserve the original file when it is already in 9:16 format.
