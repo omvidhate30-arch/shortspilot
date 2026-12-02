@@ -1,6 +1,42 @@
 
-// Vercel serverless endpoint: /api/analyze-highlights
-// Keep GEMINI_API_KEY in Vercel Environment Variables.
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchWithRetry(url, options, attempts = 2) {
+  let lastError;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 35000);
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal
+      });
+
+      if (
+        response.ok ||
+        ![408, 429, 500, 502, 503, 504].includes(response.status) ||
+        attempt === attempts
+      ) {
+        return response;
+      }
+
+      lastError = new Error(
+        `AI provider temporarily unavailable (${response.status})`
+      );
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts) break;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    await sleep(700 * attempt);
+  }
+
+  throw lastError || new Error("AI provider request failed.");
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -111,38 +147,52 @@ export default async function handler(req, res) {
       ])
     ];
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" +
-        encodeURIComponent(apiKey),
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts
+    let response = null;
+    let result = {};
+
+    try {
+      response = await fetchWithRetry(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" +
+          encodeURIComponent(apiKey),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.2
             }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.2
-          }
-        })
-      }
-    );
+          })
+        },
+        2
+      );
 
-    const result = await response.json();
+      result = await response.json().catch(() => ({}));
+    } catch (geminiError) {
+      result = {
+        error: {
+          message:
+            geminiError?.name === "AbortError"
+              ? "Gemini request timed out."
+              : (geminiError?.message || "Gemini request failed.")
+        }
+      };
+    }
 
-    let output = response.ok
-      ? result?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim()
+    let output = response?.ok
+      ? result?.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text || "")
+          .join("")
+          .trim()
       : "";
 
     // Backup provider: Groq Vision.
-    // Configure GROQ_API_KEY and GROQ_VISION_MODEL in Vercel.
-    if (!output && process.env.GROQ_API_KEY && process.env.GROQ_VISION_MODEL) {
+    if (
+      !output &&
+      process.env.GROQ_API_KEY &&
+      process.env.GROQ_VISION_MODEL
+    ) {
       const groqContent = [{
         type: "text",
         text:
@@ -168,7 +218,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const backupResponse = await fetch(
+      const backupResponse = await fetchWithRetry(
         "https://api.groq.com/openai/v1/chat/completions",
         {
           method: "POST",
@@ -178,25 +228,25 @@ export default async function handler(req, res) {
           },
           body: JSON.stringify({
             model: process.env.GROQ_VISION_MODEL,
-            messages: [
-              {
-                role: "user",
-                content: groqContent
-              }
-            ],
+            messages: [{
+              role: "user",
+              content: groqContent
+            }],
             temperature: 0.2,
             max_tokens: 1400,
             response_format: {
               type: "json_object"
             }
           })
-        }
+        },
+        2
       );
 
       const backupData = await backupResponse.json().catch(() => ({}));
 
       if (backupResponse.ok) {
-        output = backupData?.choices?.[0]?.message?.content?.trim() || "";
+        output =
+          backupData?.choices?.[0]?.message?.content?.trim() || "";
       } else {
         console.error("Groq highlight backup error:", backupData);
       }
@@ -248,7 +298,12 @@ export default async function handler(req, res) {
         reason: String(item.reason || ""),
         hook: String(item.hook || "")
       }))
-      .filter((item) => item.end > item.start)
+      .filter(
+        (item) =>
+          item.end > item.start &&
+          item.end - item.start <= 178
+      )
+      .sort((a, b) => a.start - b.start)
       .slice(0, 5);
 
     if (!highlights.length) {
