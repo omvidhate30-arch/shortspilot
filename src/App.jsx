@@ -586,7 +586,7 @@ const sampleVideoFramesForAI = async (file, maxFrames = 24) => {
   }
 };
 
-const requestGeminiMetadata = async (file) => {
+const requestGeminiMetadata = async (file, trendKeywords = '') => {
   if (!(file instanceof Blob) || !file.size) {
     throw new Error('Video file missing or empty. Please select the video again.');
   }
@@ -603,7 +603,8 @@ const requestGeminiMetadata = async (file) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         duration: sampled.duration,
-        frames: sampled.frames
+        frames: sampled.frames,
+        trendKeywords: String(trendKeywords || '').trim().slice(0, 160)
       })
     });
   } catch (networkError) {
@@ -2167,6 +2168,9 @@ export default function App() {
 
   const [clipSplitCount, setClipSplitCount] = useState(3);
   const [isSplitterModalOpen, setIsSplitterModalOpen] = useState(false);
+  // Compact AI Trending SEO panel. Live trend feeds are not claimed unless a verified provider is connected.
+  const [isTrendingSeoExpanded, setIsTrendingSeoExpanded] = useState(false);
+  const [trendingSeoKeywords, setTrendingSeoKeywords] = useState('');
 
   const [isThumbnailModalOpen, setIsThumbnailModalOpen] = useState(false);
   const [thumbTopicInput, setThumbTopicInput] = useState('');
@@ -3059,7 +3063,7 @@ export default function App() {
       setAutoPublishStatus(`ShortsPilot AI is analyzing video ${i + 1}/${files.length}...`);
       let videoMetadata;
       try {
-        videoMetadata = await requestGeminiMetadata(file);
+        videoMetadata = await requestGeminiMetadata(file, trendingSeoKeywords);
       } catch (metadataError) {
         const fallbackTitle = `${detectedTopic} | YouTube Short`;
         videoMetadata = {
@@ -3235,7 +3239,7 @@ export default function App() {
         let segmentMetadata;
         try {
           setAutoPublishStatus(`AI metadata: clip ${i + 1}/${highlights.length}...`);
-          segmentMetadata = await requestGeminiMetadata(segmentBlob);
+          segmentMetadata = await requestGeminiMetadata(segmentBlob, trendingSeoKeywords);
         } catch (metadataError) {
           // Metadata generation is optional: do not discard a successfully cut clip
           // just because the AI provider is busy or temporarily rate-limited.
@@ -3890,6 +3894,62 @@ const loggedTxn = {
                     </button>
                   </div>
 
+                  <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/[0.07] px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="text-[11px] font-extrabold text-white">Format Mode</h4>
+                      <p className="text-[10px] text-emerald-200 font-semibold">Shorts Only (#Shorts auto-added)</p>
+                    </div>
+                    <span className="shrink-0 px-2.5 py-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 text-[9px] font-extrabold">
+                      ⚡ Shorts Active
+                    </span>
+                  </div>
+
+                  <div className="rounded-xl border border-cyan-400/30 bg-[#080f20]/80 overflow-hidden">
+                    <button
+                      type="button"
+                      aria-expanded={isTrendingSeoExpanded}
+                      onClick={() => setIsTrendingSeoExpanded((value) => !value)}
+                      className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <TrendingUp className="w-4 h-4 text-cyan-300 shrink-0" />
+                        <span className="min-w-0">
+                          <span className="block text-[11px] font-extrabold text-white">AI Trending SEO</span>
+                          <span className="block text-[9px] text-slate-400">Automatic titles + hashtags • Review before posting</span>
+                        </span>
+                      </span>
+                      <span className="text-[10px] font-bold text-cyan-200 shrink-0">
+                        {isTrendingSeoExpanded ? 'Hide −' : 'Setup +'}
+                      </span>
+                    </button>
+                    {isTrendingSeoExpanded && (
+                      <div className="px-3 pb-3 space-y-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="px-2 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/20 text-[9px] text-cyan-200 font-bold">YouTube topic signals</span>
+                          <span className="px-2 py-1 rounded-md bg-pink-500/10 border border-pink-400/20 text-[9px] text-pink-200 font-bold">Instagram topic ideas</span>
+                          <span className="px-2 py-1 rounded-md bg-violet-500/10 border border-violet-400/20 text-[9px] text-violet-200 font-bold">AI metadata</span>
+                        </div>
+                        <label className="block text-[10px] text-slate-300 font-semibold" htmlFor="sp-trending-keywords">
+                          Optional niche / trend keywords
+                        </label>
+                        <input
+                          id="sp-trending-keywords"
+                          type="text"
+                          value={trendingSeoKeywords}
+                          onChange={(event) => setTrendingSeoKeywords(event.target.value.slice(0, 160))}
+                          placeholder="e.g. cricket highlights, fitness, tech news"
+                          className="w-full rounded-lg border border-slate-700 bg-[#080b16] px-3 py-2 text-[11px] text-white placeholder:text-slate-500 outline-none focus:border-cyan-400"
+                        />
+                        <p className="text-[9px] leading-4 text-amber-200/90">
+                          AI uses your video and these keywords to create relevant SEO. Live trending feeds are not connected yet, so it will not label unverified topics as trending.
+                        </p>
+                        <p className="text-[9px] text-slate-400">
+                          Mode: Automatic generation + editable review in your Shorts workflow.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-3 gap-2">
                     {[1, 3, 5].map((num) => (
                       <button
@@ -3928,7 +3988,7 @@ const loggedTxn = {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
+              <div className="grid grid-cols-1 gap-3 lg:gap-4">
                 <button
                   type="button"
                   onClick={() => requireGoogleAuth(() => setActiveTab('referrals'), 'Refer & Earn')}
@@ -3949,19 +4009,6 @@ const loggedTxn = {
                     Open
                   </span>
                 </button>
-
-                <div className="p-4 rounded-[24px] bg-[#110c22] border border-emerald-500/40 flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-white">Format Mode</h3>
-                    <p className="text-[10.5px] text-emerald-200 font-semibold">
-                      Shorts Only (#Shorts auto-added)
-                    </p>
-                  </div>
-                  <span className="px-3.5 py-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 text-[11px] font-extrabold">
-                    ⚡ Shorts Active
-                  </span>
-                </div>
-
 
               </div>
 
