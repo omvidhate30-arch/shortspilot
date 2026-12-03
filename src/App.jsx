@@ -3612,6 +3612,87 @@ const loggedTxn = {
           @media (prefers-reduced-motion: reduce) {
             .shortspilot-beast .sp-beast-panel { transition: none !important; }
           }
+
+          /* ShortsPilot neon redesign v2 — scoped to dashboard visuals only */
+          .shortspilot-beast {
+            --sp-cyan: #9bdcff;
+            --sp-violet: #d4ff00;
+            --sp-pink: #ff3296;
+            --sp-lime: #d4ff00;
+            background:
+              radial-gradient(ellipse at 12% 0%, rgba(212,255,0,.075), transparent 32%),
+              radial-gradient(ellipse at 92% 12%, rgba(22,140,255,.09), transparent 30%),
+              #080a0b !important;
+          }
+          .shortspilot-beast .sp-beast-panel {
+            border: 1px solid rgba(212,255,0,.24) !important;
+            background: linear-gradient(145deg,#171b1c 0%,#111516 68%,#0d1113 100%) !important;
+            box-shadow: 0 16px 42px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.045) !important;
+            border-radius: 22px !important;
+          }
+          .shortspilot-beast .sp-beast-panel::before {
+            background: linear-gradient(90deg,transparent,rgba(212,255,0,.72),rgba(22,140,255,.55),transparent) !important;
+          }
+          .shortspilot-beast .sp-beast-panel:focus-within {
+            border-color: rgba(212,255,0,.55) !important;
+            box-shadow: 0 18px 46px rgba(0,0,0,.42),0 0 24px rgba(212,255,0,.08) !important;
+          }
+          .shortspilot-beast [class*="from-[#2a104e]"],
+          .shortspilot-beast [class*="from-[#231042]"],
+          .shortspilot-beast [class*="from-[#16102b]"],
+          .shortspilot-beast [class*="from-[#221033]"],
+          .shortspilot-beast [class*="from-[#1d1236]"],
+          .shortspilot-beast [class*="from-[#120c24]"],
+          .shortspilot-beast [class*="via-[#150a2e]"],
+          .shortspilot-beast [class*="via-[#150b29]"],
+          .shortspilot-beast [class*="to-[#0c071d]"],
+          .shortspilot-beast [class*="to-[#0c1428]"],
+          .shortspilot-beast [class*="to-[#0c0818]"],
+          .shortspilot-beast [class*="to-[#11081f]"] {
+            background-image: linear-gradient(145deg,#1b2020,#111516 72%,#0b0e10) !important;
+          }
+          .shortspilot-beast [class*="border-purple-"],
+          .shortspilot-beast [class*="border-violet-"] {
+            border-color: rgba(212,255,0,.27) !important;
+          }
+          .shortspilot-beast [class*="text-purple-"],
+          .shortspilot-beast [class*="text-violet-"] {
+            color: #d4ff00 !important;
+          }
+          .shortspilot-beast [class*="bg-purple-"] {
+            background-color: rgba(212,255,0,.13) !important;
+          }
+          .shortspilot-beast [class*="from-cyan-"][class*="to-fuchsia-"],
+          .shortspilot-beast [class*="from-cyan-"][class*="to-pink-"] {
+            background-image: linear-gradient(100deg,#d4ff00 0%,#9bdcff 54%,#ff3296 100%) !important;
+            color: #080a0b !important;
+            box-shadow: 0 7px 24px rgba(212,255,0,.12) !important;
+          }
+          .shortspilot-beast [class*="bg-pink-600"],
+          .shortspilot-beast [class*="bg-pink-500"] {
+            background-color: #ff3296 !important;
+          }
+          .shortspilot-beast [class*="text-pink-"] { color: #ff78b8 !important; }
+          .shortspilot-beast [class*="border-pink-"] { border-color: rgba(255,50,150,.42) !important; }
+          .shortspilot-beast [class*="text-cyan-"] { color: #9bdcff !important; }
+          .shortspilot-beast [class*="border-cyan-"] { border-color: rgba(22,140,255,.38) !important; }
+          .shortspilot-beast [class*="bg-[#080512]"],
+          .shortspilot-beast [class*="bg-[#080f20]"],
+          .shortspilot-beast [class*="bg-[#120c24]"] {
+            background-color: #0d1112 !important;
+          }
+          .shortspilot-beast [class*="rounded-[28px]"] { border-radius: 20px !important; }
+          .shortspilot-beast [class*="shadow-[0_0_30px_rgba(168,85,247"],
+          .shortspilot-beast [class*="shadow-[0_0_25px_rgba(236,72,153"] {
+            box-shadow: 0 14px 38px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.04) !important;
+          }
+          .shortspilot-beast button { transition: filter .18s ease, transform .18s ease, box-shadow .18s ease; }
+          .shortspilot-beast button:hover { filter: brightness(1.08); }
+          .shortspilot-beast button:focus-visible,
+          .shortspilot-beast a:focus-visible { outline-color: #d4ff00 !important; }
+          @media (max-width: 640px) {
+            .shortspilot-beast .sp-beast-panel { border-radius: 17px !important; }
+          }
         `}</style>
 
         <TopHeader
