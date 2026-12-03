@@ -3612,6 +3612,117 @@ const loggedTxn = {
           @media (prefers-reduced-motion: reduce) {
             .shortspilot-beast .sp-beast-panel { transition: none !important; }
           }
+
+          /* ShortsPilot neon redesign v2 — scoped to dashboard visuals only */
+          .shortspilot-beast {
+            --sp-cyan: #9bdcff;
+            --sp-violet: #d4ff00;
+            --sp-pink: #ff3296;
+            --sp-lime: #d4ff00;
+            background:
+              radial-gradient(ellipse at 12% 0%, rgba(212,255,0,.075), transparent 32%),
+              radial-gradient(ellipse at 92% 12%, rgba(22,140,255,.09), transparent 30%),
+              #080a0b !important;
+          }
+          .shortspilot-beast .sp-beast-panel {
+            border: 1px solid rgba(212,255,0,.24) !important;
+            background: linear-gradient(145deg,#171b1c 0%,#111516 68%,#0d1113 100%) !important;
+            box-shadow: 0 16px 42px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.045) !important;
+            border-radius: 22px !important;
+          }
+          .shortspilot-beast .sp-beast-panel::before {
+            background: linear-gradient(90deg,transparent,rgba(212,255,0,.72),rgba(22,140,255,.55),transparent) !important;
+          }
+          .shortspilot-beast .sp-beast-panel:focus-within {
+            border-color: rgba(212,255,0,.55) !important;
+            box-shadow: 0 18px 46px rgba(0,0,0,.42),0 0 24px rgba(212,255,0,.08) !important;
+          }
+          .shortspilot-beast [class*="from-[#2a104e]"],
+          .shortspilot-beast [class*="from-[#231042]"],
+          .shortspilot-beast [class*="from-[#16102b]"],
+          .shortspilot-beast [class*="from-[#221033]"],
+          .shortspilot-beast [class*="from-[#1d1236]"],
+          .shortspilot-beast [class*="from-[#120c24]"],
+          .shortspilot-beast [class*="via-[#150a2e]"],
+          .shortspilot-beast [class*="via-[#150b29]"],
+          .shortspilot-beast [class*="to-[#0c071d]"],
+          .shortspilot-beast [class*="to-[#0c1428]"],
+          .shortspilot-beast [class*="to-[#0c0818]"],
+          .shortspilot-beast [class*="to-[#11081f]"] {
+            background-image: linear-gradient(145deg,#1b2020,#111516 72%,#0b0e10) !important;
+          }
+          .shortspilot-beast [class*="border-purple-"],
+          .shortspilot-beast [class*="border-violet-"] {
+            border-color: rgba(212,255,0,.27) !important;
+          }
+          .shortspilot-beast [class*="text-purple-"],
+          .shortspilot-beast [class*="text-violet-"] {
+            color: #d4ff00 !important;
+          }
+          .shortspilot-beast [class*="bg-purple-"] {
+            background-color: rgba(212,255,0,.13) !important;
+          }
+          .shortspilot-beast [class*="from-cyan-"][class*="to-fuchsia-"],
+          .shortspilot-beast [class*="from-cyan-"][class*="to-pink-"] {
+            background-image: linear-gradient(100deg,#d4ff00 0%,#9bdcff 54%,#ff3296 100%) !important;
+            color: #080a0b !important;
+            box-shadow: 0 7px 24px rgba(212,255,0,.12) !important;
+          }
+          .shortspilot-beast [class*="bg-pink-600"],
+          .shortspilot-beast [class*="bg-pink-500"] {
+            background-color: #ff3296 !important;
+          }
+          .shortspilot-beast [class*="text-pink-"] { color: #ff78b8 !important; }
+          .shortspilot-beast [class*="border-pink-"] { border-color: rgba(255,50,150,.42) !important; }
+          .shortspilot-beast [class*="text-cyan-"] { color: #9bdcff !important; }
+          .shortspilot-beast [class*="border-cyan-"] { border-color: rgba(22,140,255,.38) !important; }
+          .shortspilot-beast [class*="bg-[#080512]"],
+          .shortspilot-beast [class*="bg-[#080f20]"],
+          .shortspilot-beast [class*="bg-[#120c24]"] {
+            background-color: #0d1112 !important;
+          }
+          .shortspilot-beast [class*="rounded-[28px]"] { border-radius: 20px !important; }
+          .shortspilot-beast [class*="shadow-[0_0_30px_rgba(168,85,247"],
+          .shortspilot-beast [class*="shadow-[0_0_25px_rgba(236,72,153"] {
+            box-shadow: 0 14px 38px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.04) !important;
+          }
+          .shortspilot-beast button { transition: filter .18s ease, transform .18s ease, box-shadow .18s ease; }
+          .shortspilot-beast button:hover { filter: brightness(1.08); }
+          .shortspilot-beast button:focus-visible,
+          .shortspilot-beast a:focus-visible { outline-color: #d4ff00 !important; }
+          @media (max-width: 640px) {
+            .shortspilot-beast .sp-beast-panel { border-radius: 17px !important; }
+          }
+/* Home dashboard: calmer hierarchy and more useful section order */
+.shortspilot-beast .sp-home-status > div {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(148, 163, 184, .20) !important;
+  box-shadow: none !important;
+}
+.shortspilot-beast .sp-home-workspace > div {
+  border-radius: 20px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.16) !important;
+}
+.shortspilot-beast .sp-home-workspace > div:first-child { order: 2; }
+.shortspilot-beast .sp-home-workspace > div:nth-child(2) { order: 1; }
+.shortspilot-beast .sp-home-referral { margin-top: .25rem; }
+.shortspilot-beast .sp-home-referral button {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(52, 211, 153, .28) !important;
+  box-shadow: none !important;
+}
+.shortspilot-beast .sp-home-pricing > div {
+  border-radius: 18px !important;
+  box-shadow: none !important;
+}
+.shortspilot-beast .sp-home-stats > div {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(148, 163, 184, .18) !important;
+}
+@media (min-width: 1024px) {
+  .shortspilot-beast .sp-home-workspace { align-items: stretch; }
+  .shortspilot-beast .sp-home-workspace > div { min-height: 100%; }
+}
         `}</style>
 
         <TopHeader
@@ -3700,7 +3811,7 @@ const loggedTxn = {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
+              <div className="sp-home-status grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
                 <div className="p-3.5 lg:p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-purple-600/20 to-pink-600/20 border border-amber-400/50 flex items-center justify-between gap-3 shadow-lg">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Crown className="w-6 h-6 text-amber-400 fill-amber-400 shrink-0" />
@@ -3762,7 +3873,7 @@ const loggedTxn = {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5">
+              <div className="sp-home-workspace grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5">
                 <div className="sp-beast-panel rounded-[28px] p-5 lg:p-6 bg-gradient-to-br from-[#2a104e] via-[#150a2e] to-[#0c071d] border border-purple-500/40 shadow-[0_0_30px_rgba(168,85,247,0.2)] relative overflow-hidden flex flex-col justify-between space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="max-w-[65%] space-y-1.5">
@@ -3962,7 +4073,7 @@ const loggedTxn = {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="sp-home-stats grid grid-cols-3 gap-2">
                     {[1, 3, 5].map((num) => (
                       <button
                         key={num}
@@ -4000,7 +4111,7 @@ const loggedTxn = {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 lg:gap-4">
+              <div className="sp-home-referral grid grid-cols-1 gap-3 lg:gap-4">
                 <button
                   type="button"
                   onClick={() => requireGoogleAuth(() => setActiveTab('referrals'), 'Refer & Earn')}
@@ -4024,7 +4135,7 @@ const loggedTxn = {
 
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 lg:gap-5">
+              <div className="sp-home-pricing grid grid-cols-2 gap-2.5 lg:gap-5">
                 <div
                   onClick={() =>
                     requireGoogleAuth(() => {

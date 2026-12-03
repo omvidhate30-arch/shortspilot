@@ -38,3 +38,88 @@ button[data-testid*="contact" i],
 .contact-btn {
   display: none !important;
 }
+
+
+/* ShortsPilot visual refresh — CSS-only theme layer.
+   Intentionally does not change React components, state, API calls, routes or upload logic. */
+:root {
+  color-scheme: dark;
+  --sp-bg: #090a0b;
+  --sp-panel: #141719;
+  --sp-panel-raised: #1b1f20;
+  --sp-line: #303637;
+  --sp-lime: #d4ff00;
+  --sp-pink: #ff3296;
+  --sp-blue: #168cff;
+}
+html, body { background: var(--sp-bg) !important; color: #f3f4ef; }
+body { background-image: radial-gradient(ellipse at 50% -20%, #202326 0, transparent 45%); }
+::selection { background: #d4ff00; color: #090a0b; }
+::-webkit-scrollbar-track { background: #0b0d0e; }
+::-webkit-scrollbar-thumb { background: #d4ff0066; }
+::-webkit-scrollbar-thumb:hover { background: #d4ff00; }
+
+/* Existing dark-purple surfaces become neutral charcoal. */
+[class~="bg-[#05030a]"], [class~="bg-[#06040c]"], [class~="bg-[#070412]"],
+[class~="bg-[#070510]"], [class~="bg-[#080512]"], [class~="bg-[#080611]"],
+[class~="bg-[#090614]"], [class~="bg-[#0b0718]"], [class~="bg-[#0b0818]"],
+[class~="bg-[#0b0914]"], [class~="bg-[#0e0a1c]"], [class~="bg-[#100a20]"],
+[class~="bg-[#100b1e]"], [class~="bg-[#110c22]"], [class~="bg-[#120c24]"],
+[class~="bg-[#120d24]"], [class~="bg-[#130c26]"], [class~="bg-[#130d26]"],
+[class~="bg-[#140e28]"], [class~="bg-[#160b2e]"], [class~="bg-[#160d20]"] {
+  background-color: #111416 !important;
+}
+[class~="bg-slate-950"], [class~="bg-slate-900"], [class~="bg-slate-800"] {
+  background-color: #171b1c !important;
+}
+[class~="border-slate-800"], [class~="border-slate-700"] {
+  border-color: #303637 !important;
+}
+
+/* Purple becomes the signature neon-lime accent; cyan remains electric blue. */
+[class~="text-purple-300"], [class~="text-purple-200"], [class~="text-purple-400"],
+[class~="text-violet-300"], [class~="text-violet-400"],
+[class~="border-purple-500"], [class~="border-purple-400"],
+[class~="bg-purple-500"], [class~="bg-purple-600"] {
+  color: var(--sp-lime) !important;
+}
+[class~="border-purple-500"], [class~="border-purple-400"] {
+  border-color: #d4ff0066 !important;
+}
+[class~="bg-purple-500"], [class~="bg-purple-600"] {
+  background-color: #647b00 !important;
+}
+[class~="text-cyan-300"], [class~="text-cyan-200"], [class~="text-cyan-400"] {
+  color: #58aaff !important;
+}
+[class~="border-cyan-500"], [class~="border-cyan-400"] {
+  border-color: #168cff77 !important;
+}
+[class~="text-pink-300"], [class~="text-pink-400"], [class~="text-fuchsia-300"],
+[class~="text-fuchsia-200"] { color: #ff65b0 !important; }
+[class~="border-pink-400"], [class~="border-pink-500"], [class~="border-fuchsia-500"] {
+  border-color: #ff329677 !important;
+}
+
+/* Buttons retain their original handlers and dimensions; only visual treatment changes. */
+button[class*="bg-gradient-to"], a[class*="bg-gradient-to"] {
+  transition: filter .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+button[class*="bg-gradient-to"]:hover, a[class*="bg-gradient-to"]:hover {
+  filter: brightness(1.1);
+}
+button[class*="from-purple-"], button[class*="from-pink-"] {
+  box-shadow: 0 5px 22px #ff329626;
+}
+input, textarea, select {
+  accent-color: var(--sp-lime);
+}
+input:focus, textarea:focus, select:focus {
+  outline-color: #d4ff0088;
+}
+[class*="rounded-"][class*="border"] {
+  border-color: #303637;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
