@@ -3693,7 +3693,38 @@ const loggedTxn = {
           @media (max-width: 640px) {
             .shortspilot-beast .sp-beast-panel { border-radius: 17px !important; }
           }
-        `}</style>
+        `}
+/* Home dashboard: calmer hierarchy and more useful section order */
+.shortspilot-beast .sp-home-status > div {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(148, 163, 184, .20) !important;
+  box-shadow: none !important;
+}
+.shortspilot-beast .sp-home-workspace > div {
+  border-radius: 20px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.16) !important;
+}
+.shortspilot-beast .sp-home-workspace > div:first-child { order: 2; }
+.shortspilot-beast .sp-home-workspace > div:nth-child(2) { order: 1; }
+.shortspilot-beast .sp-home-referral { margin-top: .25rem; }
+.shortspilot-beast .sp-home-referral button {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(52, 211, 153, .28) !important;
+  box-shadow: none !important;
+}
+.shortspilot-beast .sp-home-pricing > div {
+  border-radius: 18px !important;
+  box-shadow: none !important;
+}
+.shortspilot-beast .sp-home-stats > div {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(148, 163, 184, .18) !important;
+}
+@media (min-width: 1024px) {
+  .shortspilot-beast .sp-home-workspace { align-items: stretch; }
+  .shortspilot-beast .sp-home-workspace > div { min-height: 100%; }
+}
+</style>
 
         <TopHeader
           tier={tier}
@@ -3781,7 +3812,7 @@ const loggedTxn = {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
+              <div className="sp-home-status grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4">
                 <div className="p-3.5 lg:p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-purple-600/20 to-pink-600/20 border border-amber-400/50 flex items-center justify-between gap-3 shadow-lg">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Crown className="w-6 h-6 text-amber-400 fill-amber-400 shrink-0" />
@@ -3843,7 +3874,7 @@ const loggedTxn = {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5">
+              <div className="sp-home-workspace grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5">
                 <div className="sp-beast-panel rounded-[28px] p-5 lg:p-6 bg-gradient-to-br from-[#2a104e] via-[#150a2e] to-[#0c071d] border border-purple-500/40 shadow-[0_0_30px_rgba(168,85,247,0.2)] relative overflow-hidden flex flex-col justify-between space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="max-w-[65%] space-y-1.5">
@@ -4043,7 +4074,7 @@ const loggedTxn = {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="sp-home-stats grid grid-cols-3 gap-2">
                     {[1, 3, 5].map((num) => (
                       <button
                         key={num}
@@ -4081,7 +4112,7 @@ const loggedTxn = {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 lg:gap-4">
+              <div className="sp-home-referral grid grid-cols-1 gap-3 lg:gap-4">
                 <button
                   type="button"
                   onClick={() => requireGoogleAuth(() => setActiveTab('referrals'), 'Refer & Earn')}
@@ -4105,7 +4136,7 @@ const loggedTxn = {
 
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 lg:gap-5">
+              <div className="sp-home-pricing grid grid-cols-2 gap-2.5 lg:gap-5">
                 <div
                   onClick={() =>
                     requireGoogleAuth(() => {
