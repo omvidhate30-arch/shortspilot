@@ -3693,7 +3693,6 @@ const loggedTxn = {
           @media (max-width: 640px) {
             .shortspilot-beast .sp-beast-panel { border-radius: 17px !important; }
           }
-        `}
 /* Home dashboard: calmer hierarchy and more useful section order */
 .shortspilot-beast .sp-home-status > div {
   background: rgba(15, 23, 42, .72) !important;
@@ -3724,7 +3723,7 @@ const loggedTxn = {
   .shortspilot-beast .sp-home-workspace { align-items: stretch; }
   .shortspilot-beast .sp-home-workspace > div { min-height: 100%; }
 }
-</style>
+        `}</style>
 
         <TopHeader
           tier={tier}
